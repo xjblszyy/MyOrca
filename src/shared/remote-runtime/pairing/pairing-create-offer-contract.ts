@@ -16,9 +16,6 @@ export const PairingCreateOfferParamsSchema = lazyZodSchema(() =>
       callerTerminalHandle: z.string().min(1).max(256).optional()
     })
     .strict()
-    .refine((params) => params.scope === 'mobile' || params.relay !== true, {
-      message: 'relay applies only to mobile pairing'
-    })
     .refine((params) => params.scope === 'runtime' || params.grantDesktopControl !== true, {
       message: 'desktop control can be granted only to a runtime client'
     })
@@ -38,5 +35,10 @@ export type PairingCreateOfferResult =
       connectionMode: MobilePairingConnectionMode | null
       /** Terminal QR text for mobile offers; runtime clients paste the URL. */
       qr: string | null
+      /** Runtime offers asked for with `relay`: a second link for the same grant that can also reach
+       *  this host through Orca Relay. Separate because clients that predate it refuse such a link. */
+      relay?:
+        | { available: true; pairingUrl: string; inviteExpiresAt: number }
+        | { available: false; guidance: string }
     }
   | { available: false; reason: string; guidance: string }

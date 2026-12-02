@@ -1,8 +1,5 @@
 import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
-import {
-  mobileRelayMintFailureFromUnknown,
-  type MobileRelayMintFailure
-} from '../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
+import type { MobileRelayMintFailure } from '../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import { encodePairingOffer } from '../../../../shared/remote-runtime/pairing/pairing'
 import { PAIRING_OFFER_VERSION } from '../../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './pairing/network/network-exposure-guidance'
@@ -11,20 +8,15 @@ import { createDelegatedPhoneServerOffer } from './pairing/delegated-phone-serve
 import type { DeviceEntry } from './pairing/device-entry'
 import type { RuntimePairingReach } from '../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import type { PairingOffersRpcContext, RpcContext } from '../core'
-import { RuntimeRpcPairing } from './runtime-rpc-pairing'
-import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
+import { RuntimeRpcRelayPairing } from './runtime-rpc-relay-pairing'
 import {
   DEVICE_REGISTRY_UNAVAILABLE_GUIDANCE,
   pairingUnavailable,
   type MobilePairingOffer,
-  type MobileRelayPairingProvider,
   type PairingOfferUnavailable
 } from './runtime-rpc-pairing-types'
 
-// How long an automatic mint waits for an on-demand Relay install before reporting it missing.
-const RELAY_PROVIDER_INSTALL_WAIT_MS = 15_000
-
-export class RuntimeRpcMobilePairing extends RuntimeRpcPairing {
+export class RuntimeRpcMobilePairing extends RuntimeRpcRelayPairing {
   protected override ownerPairingOffers(): PairingOffersRpcContext {
     return {
       create: async (params, createdByDeviceId, createdByClientInstanceId) => {
@@ -204,75 +196,20 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcPairing {
         relayFailure
       }
     }
-    if (!this.mobileRelayPairingProvider && this.mobileRelayPairingProviderInstaller) {
-      // Bounded: the install waits for the persisted proxy, which has no time limit of its own.
-      await withTimeout(
-        this.mobileRelayPairingProviderInstaller(),
-        RELAY_PROVIDER_INSTALL_WAIT_MS,
-        undefined
-      )
-    }
-    const relayProvider = this.mobileRelayPairingProvider
-    if (!relayProvider) {
-      return refuseAutomaticWithoutRelay({
-        code: 'relay_provider_unavailable',
-        stage: 'provider_missing',
-        message: 'Orca Relay is not available on this host'
-      })
-    }
-    const device = this.deviceRegistry?.getDevice(direct.deviceId)
-    const publicKeyB64 = this.getE2EEPublicKey()
-    if (!device?.token || !publicKeyB64) {
-      return refuseAutomaticWithoutRelay({
-        code: 'e2ee_key_unavailable',
-        stage: 'e2ee_missing',
-        message: 'E2EE public key unavailable for Relay pairing'
-      })
-    }
-    let relayPairing: Awaited<ReturnType<MobileRelayPairingProvider['createPairingRelay']>>
-    try {
-      relayPairing = await relayProvider.createPairingRelay(device.deviceId)
-    } catch (error) {
-      // Provider errors may contain credentials/metadata; log validated codes only.
-      const relayFailure = mobileRelayMintFailureFromUnknown({
-        stage: 'create_pairing_relay',
-        error,
-        fallbackCode: 'relay_mint_failed',
-        fallbackMessage: 'Relay pairing invite request failed'
-      })
-      console.warn(`[runtime] Failed to create Relay pairing invite: ${relayFailure.code}`)
-      return refuseAutomaticWithoutRelay(relayFailure)
-    }
-    const currentDevice = this.deviceRegistry?.getDevice(device.deviceId)
-    if (
-      generation !== this.mobilePairingOfferGeneration ||
-      relayProvider !== this.mobileRelayPairingProvider ||
-      currentDevice?.token !== device.token ||
-      this.deviceRegistry?.getMobilePairingConnectionMode(device.deviceId) !== 'automatic'
-    ) {
-      this.queueOrRetainRelayDeviceRevoke(device.deviceId, relayPairing.binding)
+    const minted = await this.mintPairingRelay(
+      direct.deviceId,
+      () =>
+        generation === this.mobilePairingOfferGeneration &&
+        this.deviceRegistry?.getMobilePairingConnectionMode(direct.deviceId) === 'automatic'
+    )
+    if (minted.kind === 'superseded') {
       if (createdNewPendingDevice) {
         this.discardPendingMobilePairingDevice(direct.deviceId)
       }
       return this.relayPairingRequestSuperseded()
     }
-    try {
-      if (!this.setMobileRelayBinding(device.deviceId, relayPairing.binding)) {
-        this.queueOrRetainRelayDeviceRevoke(device.deviceId, relayPairing.binding)
-        return refuseAutomaticWithoutRelay({
-          code: 'relay_binding_failed',
-          stage: 'binding_failed',
-          message: 'Could not store Relay binding for the pairing device'
-        })
-      }
-    } catch (error) {
-      console.warn('[runtime] Failed to persist Relay pairing binding:', error)
-      this.queueOrRetainRelayDeviceRevoke(device.deviceId, relayPairing.binding)
-      return refuseAutomaticWithoutRelay({
-        code: 'relay_binding_failed',
-        stage: 'binding_failed',
-        message: 'Could not store Relay binding for the pairing device'
-      })
+    if (minted.kind === 'failed') {
+      return refuseAutomaticWithoutRelay(minted.failure)
     }
     return {
       ...direct,
@@ -280,11 +217,11 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcPairing {
       pairingUrl: encodePairingOffer({
         v: PAIRING_OFFER_VERSION,
         endpoint: direct.endpoint,
-        deviceToken: device.token,
-        publicKeyB64,
-        pairedDeviceId: device.deviceId,
+        deviceToken: minted.deviceToken,
+        publicKeyB64: minted.publicKeyB64,
+        pairedDeviceId: direct.deviceId,
         scope: 'mobile',
-        relay: relayPairing.relay
+        relay: minted.relay
       })
     }
   }

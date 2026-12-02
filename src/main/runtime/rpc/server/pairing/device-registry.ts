@@ -187,6 +187,13 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     )
   }
 
+  clearRelayBinding(deviceId: string): boolean {
+    return this.replaceRow(deviceId, (device) => {
+      const { relayBinding: _dropped, ...rest } = device
+      return rest
+    })
+  }
+
   setPushRegistration(deviceId: string, registration: MobilePushRegistration | null): boolean {
     return (
       this.getDevice(deviceId)?.scope === 'mobile' &&
@@ -225,6 +232,16 @@ export class DeviceRegistry extends DeviceRegistrySightings {
 
   getMobilePairingConnectionMode(deviceId: string): MobilePairingConnectionMode | null {
     return mobilePairingConnectionModeOf(this.getDevice(deviceId))
+  }
+
+  /** A runtime grant reaches Relay only if its link was minted with Relay, so a direct-only grant
+   *  cannot provision a cloud credential the host's owner never opted into. */
+  isRelayEnabled(deviceId: string): boolean {
+    const device = this.getDevice(deviceId)
+    if (device?.scope === 'runtime') {
+      return device.relayBinding !== undefined
+    }
+    return mobilePairingConnectionModeOf(device) === 'automatic'
   }
 
   listDevices(options: { fresh?: boolean } = {}): readonly DeviceEntry[] {

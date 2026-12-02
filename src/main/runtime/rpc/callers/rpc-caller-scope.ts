@@ -21,6 +21,13 @@ const RUNTIME_PAIRED_STANDARD: ReadonlySet<RpcMethodPermission> = new Set([
   'device-self'
 ])
 
+// A paired Orca asks about and installs only its own Relay credential; the relay service refuses a
+// grant whose link was not minted with Relay, so this grants no pairing administration.
+const RUNTIME_PAIRED_RELAY_SELF_METHODS: ReadonlySet<string> = new Set([
+  'pairing.getEndpoints',
+  'pairing.provisionRelay'
+])
+
 /** Mobile checks unknown methods by name because older phones interpret forbidden as unsupported; other callers retain method_not_found. */
 export function denyRpcMethodForCaller(
   scope: RpcCallerScope,
@@ -36,6 +43,9 @@ export function denyRpcMethodForCaller(
       : null
   }
   if (scope.kind === 'owner' || permission === undefined) {
+    return null
+  }
+  if (RUNTIME_PAIRED_RELAY_SELF_METHODS.has(methodName)) {
     return null
   }
   return !RUNTIME_PAIRED_STANDARD.has(permission) &&

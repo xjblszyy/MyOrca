@@ -119,6 +119,9 @@ export class RuntimeRpcState {
     request: Promise<MobilePairingOffer>
   } | null = null
   protected mobilePairingOfferGeneration = 0
+  // Runtime Relay links mint one at a time; a relay-server switch bumps the generation to supersede them.
+  protected runtimeRelayPairingOfferQueue: Promise<void> = Promise.resolve()
+  protected runtimeRelayPairingOfferGeneration = 0
   protected onUnpairedDeviceAuthFailure: (() => void) | null = null
   protected onPairedDevicesChanged: (() => void) | null = null
   protected unpairedDeviceAuthThrottle: UnpairedDeviceAuthThrottle | null = null

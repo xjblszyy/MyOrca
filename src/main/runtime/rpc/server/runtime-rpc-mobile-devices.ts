@@ -40,16 +40,18 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     }
   }
 
+  /** Before the relay server changes: revokes phones paired through Relay, and takes Relay away from
+   *  runtime grants, which keep their direct access. */
   async revokeCloudRelayPairings(relayDirectorUrl: string | null): Promise<void> {
     this.mobilePairingOfferGeneration += 1
+    this.runtimeRelayPairingOfferGeneration += 1
     await this.mobileRelayPairingOfferQueue
+    await this.runtimeRelayPairingOfferQueue
     const registry = this.deviceRegistry
     if (!registry) {
       throw new Error('device_registry_unavailable')
     }
-    const devices = registry
-      .listDevices()
-      .filter((device) => device.scope === 'mobile' && device.relayBinding)
+    const devices = registry.listDevices().filter((device) => device.relayBinding)
     if (
       !relayDirectorUrl &&
       (this.relayRevokeOutbox.hasUnscopedBindings() ||
@@ -70,7 +72,17 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     const current = devices
       .map((device) => registry.getDevice(device.deviceId))
       .filter((device): device is DeviceEntry => device !== null)
-    if (!this.revokeDevicesNow(current)) {
+    // A grant whose link was minted with Relay works directly too; only its cloud credential belongs to the old server.
+    for (const device of current.filter((entry) => entry.scope === 'runtime')) {
+      if (
+        !device.relayBinding ||
+        !this.queueRelayDeviceRevoke(device.relayBinding) ||
+        !registry.clearRelayBinding(device.deviceId)
+      ) {
+        throw new Error('relay_pairing_cleanup_failed')
+      }
+    }
+    if (!this.revokeDevicesNow(current.filter((entry) => entry.scope === 'mobile'))) {
       throw new Error('relay_pairing_cleanup_failed')
     }
     this.mobileDesktopRelay?.phonesChanged()
@@ -111,14 +123,14 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     for (const device of plan) {
       const { deviceId } = device
       // Keep ancestors until child cleanup is durable so retry can rediscover them.
+      if (device.relayBinding && !this.queueRelayDeviceRevoke(device.relayBinding)) {
+        return false
+      }
       if (device.scope === 'mobile') {
-        if (device.relayBinding && !this.queueRelayDeviceRevoke(device.relayBinding)) {
-          return false
-        }
         this.queuePushUnregister(deviceId, device.pushRegistration?.registrationId)
       }
       registry.removeDevice(deviceId)
-      if (device.scope === 'mobile') {
+      if (device.scope === 'mobile' || device.relayBinding) {
         this.mobileRelayPairingProvider?.onDemandStateChanged?.()
       }
       this.runtime.forgetClientNavigationState(deviceId)

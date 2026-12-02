@@ -50,8 +50,8 @@ export class RelayDemandLedger {
     const now = (this.options.now ?? Date.now)()
     return this.options.deviceRegistry.listDevices().some((device) => {
       const binding = device.relayBinding
+      // Any bound device holds demand: a runtime grant minted with Relay needs the host reachable like a phone does.
       if (
-        device.scope !== 'mobile' ||
         (binding?.relayDirectorUrl !== undefined &&
           this.options.relayDirectorUrl !== undefined &&
           binding.relayDirectorUrl !== this.options.relayDirectorUrl) ||

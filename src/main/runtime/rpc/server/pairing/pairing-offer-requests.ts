@@ -21,7 +21,9 @@ import {
   pairingUnavailable,
   type MobilePairingOffer,
   type MobilePairingOfferAvailable,
-  type PairingOfferUnavailable
+  type PairingOfferUnavailable,
+  type RuntimeRelayPairing,
+  type RuntimeRelayPairingOffer
 } from '../runtime-rpc-pairing-types'
 import { getWindowsDefaultRouteInterfaceNames } from './network/windows-default-route-interfaces'
 
@@ -39,8 +41,26 @@ export type PairingOfferServer = Pick<
     reach?: RuntimePairingReach
     exposure?: 'widen' | 'as-bound'
   }): Promise<MobilePairingOffer>
+  createRuntimeRelayPairingOffer(args: {
+    address?: string | null
+    name?: string
+    rotate?: boolean
+    reach?: RuntimePairingReach
+    grants?: readonly RuntimeDeviceGrant[]
+    offerTtlMs?: number
+    createdByDeviceId?: string
+  }): Promise<PairingOfferUnavailable | RuntimeRelayPairingOffer>
   getBoundWebSocketHost(): string | null
 }
+
+type RuntimePairingOfferResult =
+  | PairingOfferUnavailable
+  | (Omit<RuntimeRelayPairingOffer, 'endpoint' | 'relay'> & {
+      /** Null when only Relay can reach this host. */
+      endpoint: string | null
+      /** Present only when the request asked for a Relay link. */
+      relay?: RuntimeRelayPairing
+    })
 
 const NO_PAIRING_ADDRESS_GUIDANCE =
   'No reachable network address is available for pairing. Connect to Wi‑Fi or Tailscale, or pick an address manually.'
@@ -130,12 +150,41 @@ export async function requestRuntimePairingOffer(
     grants?: readonly RuntimeDeviceGrant[]
     offerTtlMs?: number
     createdByDeviceId?: string
+    /** Also mint a second, Relay-backed link for the same grant. */
+    relay?: boolean
   },
   lookup: DefaultRouteInterfaceLookup = getWindowsDefaultRouteInterfaceNames
-): Promise<ReturnType<PairingOfferServer['createPairingOffer']>> {
+): Promise<RuntimePairingOfferResult> {
   const ip = await pairingAddress(server, args.address, lookup)
+  const name = `Runtime ${new Date().toLocaleDateString()}`
   if (!ip) {
-    return noPairingAddress(server, 'runtime')
+    if (!args.relay) {
+      return noPairingAddress(server, 'runtime')
+    }
+    // Relay needs no direct candidate: keep the listener as bound and let only the Relay link leave.
+    const offer = await server.createRuntimeRelayPairingOffer({
+      address: null,
+      rotate: args.rotate,
+      name,
+      reach: 'this-computer',
+      grants: args.grants,
+      offerTtlMs: args.offerTtlMs,
+      createdByDeviceId: args.createdByDeviceId
+    })
+    if (!offer.available) {
+      return offer
+    }
+    if (!offer.relay.available) {
+      return {
+        available: false,
+        reason: 'relay_mint_failed',
+        guidance:
+          'Orca Relay could not create an access link, and this host has no address another Orca can dial directly.',
+        relayFailure: offer.relay.failure
+      }
+    }
+    // The fallback endpoint is this host's own loopback, which means nothing to the other Orca.
+    return { ...offer, endpoint: null }
   }
   // Widen before advertising remote reach; this-computer intent must not trigger the irreversible widening (STA-2370).
   const thisComputerOnly = servesThisComputerOnly(args.reach, ip)
@@ -150,18 +199,21 @@ export async function requestRuntimePairingOffer(
       return pairingUnavailable('network_exposure_failed', NETWORK_EXPOSURE_FAILED_GUIDANCE)
     }
   }
-  // Web/desktop runtime clients need full access instead of the phone allow-list.
-  return server.createPairingOffer({
+  const offerArgs = {
     address: ip,
     rotate: args.rotate,
-    name: `Runtime ${new Date().toLocaleDateString()}`,
-    scope: 'runtime',
+    name,
     // Persist local reach so local authentication cannot expose the next launch to the LAN.
-    reach: thisComputerOnly ? 'this-computer' : 'network',
+    reach: thisComputerOnly ? ('this-computer' as const) : ('network' as const),
     grants: args.grants,
     offerTtlMs: args.offerTtlMs,
     createdByDeviceId: args.createdByDeviceId
-  })
+  }
+  if (args.relay) {
+    return server.createRuntimeRelayPairingOffer(offerArgs)
+  }
+  // Web/desktop runtime clients need full access instead of the phone allow-list.
+  return server.createPairingOffer({ ...offerArgs, scope: 'runtime' })
 }
 
 // The terminal has no Relay notice: name the fix, and never suggest LAN to a loopback-only host.
@@ -182,6 +234,21 @@ function ownerRelayGuidance(
     return 'Orca Relay isn’t running on this host yet. Retry in a moment; `orca auth status` shows whether this host is signed in.'
   }
   return loopbackPinned ? 'Orca Relay could not create a pairing invite. Retry.' : null
+}
+
+function ownerRuntimeRelay(
+  relay: RuntimeRelayPairing,
+  loopbackPinned: boolean
+): NonNullable<Extract<PairingCreateOfferResult, { available: true }>['relay']> {
+  if (relay.available) {
+    return { available: true, pairingUrl: relay.pairingUrl, inviteExpiresAt: relay.inviteExpiresAt }
+  }
+  return {
+    available: false,
+    guidance:
+      ownerRelayGuidance(relay.failure, loopbackPinned) ??
+      'Orca Relay could not create an access link. Retry.'
+  }
 }
 
 export async function createOwnerPairingOffer(
@@ -226,12 +293,17 @@ export async function createOwnerPairingOffer(
       address: params.address,
       rotate: params.rotate,
       grants: params.grantDesktopControl ? ['desktop-control'] : [],
-      createdByDeviceId
+      createdByDeviceId,
+      relay: params.relay
     },
     lookup
   )
   if (!offer.available) {
-    return { available: false, reason: offer.reason, guidance: offer.guidance }
+    return {
+      available: false,
+      reason: offer.reason,
+      guidance: ownerRelayGuidance(offer.relayFailure, isLoopbackPinned(server)) ?? offer.guidance
+    }
   }
   return {
     available: true,
@@ -239,8 +311,10 @@ export async function createOwnerPairingOffer(
     pairingUrl: offer.pairingUrl,
     endpoint: offer.endpoint,
     deviceId: offer.deviceId,
-    webClientUrl: offer.webClientUrl,
+    // The browser client dials the endpoint itself, so it is offered only with a dialable one.
+    webClientUrl: offer.endpoint ? offer.webClientUrl : null,
     connectionMode: null,
-    qr: null
+    qr: null,
+    ...(offer.relay ? { relay: ownerRuntimeRelay(offer.relay, isLoopbackPinned(server)) } : {})
   }
 }

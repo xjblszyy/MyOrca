@@ -249,8 +249,10 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
         callerScope,
         clientCapabilities: authenticatedSocket?.clientCapabilities,
         capabilitySource: authenticatedSocket?.capabilitySource,
+        // Runtime clients declare capabilities in legacy auth, which E2EE v2 (Relay) cannot carry.
         updateClientCapabilities:
-          authenticatedSocket && device.scope === 'mobile'
+          authenticatedSocket &&
+          (device.scope === 'mobile' || authenticatedSocket.transport.transport === 'relay')
             ? (clientCapabilities) => {
                 authenticatedSocket.clientCapabilities = clientCapabilities
               }

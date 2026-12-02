@@ -36,27 +36,44 @@ export function formatPairingOffer(offer: PairingCreateOfferResult): string {
     }
     lines.push('Scan with Orca Mobile (Pair), or paste this link:', offer.pairingUrl)
   } else {
-    lines.push(
-      'Paste this link in Orca: Settings → Remote Orca Servers → Add Server.',
-      offer.pairingUrl
-    )
-    if (offer.webClientUrl) {
-      lines.push('', 'Or open it in a browser:', offer.webClientUrl)
+    const { relay } = offer
+    if (offer.endpoint) {
+      lines.push(
+        'Paste this link in Orca: Settings → Remote Orca Servers → Add Server.',
+        offer.pairingUrl
+      )
+      if (offer.webClientUrl) {
+        lines.push('', 'Or open it in a browser:', offer.webClientUrl)
+      }
+    }
+    if (relay?.available) {
+      // Separate links: an Orca that predates Relay access refuses a link that carries Relay.
+      lines.push(
+        ...(offer.endpoint ? [''] : []),
+        offer.endpoint
+          ? 'For an Orca on another network, paste this link instead. It connects directly when it can and through Orca Relay otherwise:'
+          : 'Paste this link in Orca: Settings → Remote Orca Servers → Add Server. It connects through Orca Relay:',
+        relay.pairingUrl,
+        `Pair with it before ${new Date(relay.inviteExpiresAt).toLocaleTimeString()}; after that, run this command again for a new one.`
+      )
+    } else if (relay) {
+      lines.push('', `No Orca Relay link: ${relay.guidance}`)
     }
   }
   if (offer.endpoint) {
     lines.push('', `The client will connect to ${offer.endpoint}.`)
   }
-  lines.push('Treat the link like a password: it grants access to this Orca.')
+  lines.push(
+    offer.relay?.available && offer.endpoint
+      ? 'Treat the links like a password: each grants access to this Orca.'
+      : 'Treat the link like a password: it grants access to this Orca.'
+  )
   return lines.join('\n')
 }
 
 export const PAIR_HANDLERS: Record<string, CommandHandler> = {
   pair: async ({ client, flags, json }) => {
     const mobile = flags.get('mobile') === true
-    if (flags.get('relay') === true && !mobile) {
-      throw new RuntimeClientError('invalid_argument', '--relay applies only with --mobile')
-    }
     if (flags.get('grant-desktop-control') === true && mobile) {
       throw new RuntimeClientError(
         'invalid_argument',

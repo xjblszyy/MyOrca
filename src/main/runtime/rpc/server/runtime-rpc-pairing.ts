@@ -61,11 +61,13 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     return this.pushUnregisterOutbox
   }
 
-  setMobileRelayBinding(deviceId: string, binding: RelayDeviceBinding): boolean {
+  setDeviceRelayBinding(deviceId: string, binding: RelayDeviceBinding): boolean {
     const current = this.deviceRegistry?.getDevice(deviceId)
+    // A runtime grant's first binding comes from minting its Relay link; the service gates later installs on it.
     if (
-      current?.scope !== 'mobile' ||
-      this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) === 'local-only'
+      !current ||
+      (current.scope === 'mobile' &&
+        this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) === 'local-only')
     ) {
       return false
     }
@@ -249,6 +251,17 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     const scope = args.scope ?? 'runtime'
     let device: TokenDeviceEntry
     try {
+      if (args.rotate && scope === 'runtime') {
+        // Rotation drops these rows, so their Relay invites and credentials must be queued for revoke first.
+        for (const offer of this.deviceRegistry.listPendingDevices(scope, args.createdByDeviceId)) {
+          if (offer.relayBinding && !this.queueRelayDeviceRevoke(offer.relayBinding)) {
+            return pairingUnavailable(
+              'device_registry_unavailable',
+              'Could not persist Relay cleanup before rotating the access link.'
+            )
+          }
+        }
+      }
       const reach = args.reach ?? 'network'
       const grants = args.grants ?? []
       const options = { offerTtlMs: args.offerTtlMs, createdByDeviceId: args.createdByDeviceId }
