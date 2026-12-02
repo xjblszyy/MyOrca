@@ -24,6 +24,15 @@ import {
   redactRuntimeEnvironment
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { encodePairingOffer } from '../../../../shared/remote-runtime/pairing/pairing'
+import {
+  pairRuntimeEnvironmentThroughRelay,
+  type RuntimeRelayPairing
+} from '../relay/runtime-environment-relay-pairing'
+import {
+  forgetRuntimeEnvironmentRelayRoute,
+  saveRuntimeEnvironmentRelayRoute
+} from '../relay/runtime-environment-relay-route'
 import {
   remoteServerPairingFailureText,
   type RemoteServerPairingFailureCode
@@ -39,6 +48,8 @@ type VerifiedPairingCode = {
   ok: true
   link: ParsedHostAccessLink
   runtimeStatus: RuntimeStatus
+  /** Present for a link that carries Orca Relay. */
+  relay?: Pick<RuntimeRelayPairing, 'route' | 'connection' | 'release'>
 }
 
 /** Proves a pairing link reaches a compatible host that accepts it, without saving anything. */
@@ -49,6 +60,16 @@ async function verifyPairingCode(
   const parsed = parseHostAccessLink(pairingCode)
   if (!parsed.ok) {
     return { ok: false, kind: 'access-link-invalid', message: parsed.message }
+  }
+  const relay = parsed.value.pairing.relay
+  if (relay) {
+    // Relay, not a tunnel, reaches a host that advertises only its own loopback.
+    const paired = await pairRuntimeEnvironmentThroughRelay(parsed.value.pairing, relay, {
+      directUsable: parsed.value.endpointKind !== 'loopback' || allowLoopback === true
+    })
+    return paired.ok
+      ? { ok: true, link: parsed.value, runtimeStatus: paired.runtimeStatus, relay: paired }
+      : paired
   }
   if (parsed.value.endpointKind === 'loopback' && !allowLoopback) {
     return {
@@ -101,14 +122,10 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
   }
   const { link, runtimeStatus } = verified
   const usesSshTunnel = link.endpointKind === 'loopback' && args.allowLoopback === true
-  // Save a token only this computer holds; the link stops working once it is used.
-  const pairingCode = await exchangeRemotePairingTicket({
-    pairingCode: args.pairingCode,
-    offer: link.pairing,
-    hostCapabilities: runtimeStatus.capabilities
-  })
   let outcome: Awaited<ReturnType<typeof addOrUpdateEnvironmentFromPairingCode>>
   try {
+    // Save a token only this computer holds; the link stops working once it is used.
+    const pairingCode = await exchangeVerifiedPairingTicket(args.pairingCode, verified)
     outcome = await addOrUpdateEnvironmentFromPairingCode(userDataPath, {
       ...args,
       pairingCode,
@@ -118,7 +135,10 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
     })
   } catch (error) {
     return pairingSaveFailure(error, 'hostSaveFailed')
+  } finally {
+    verified.relay?.release()
   }
+  applyVerifiedRelayRoute(outcome.environment.id, verified)
   return {
     ok: true,
     environment: redactRuntimeEnvironment(outcome.environment),
@@ -146,19 +166,16 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
   }
   // Host key persists across restarts; runtimeId does not.
   if (verified.link.pairing.publicKeyB64 !== getPreferredPairingOffer(existing).publicKeyB64) {
+    verified.relay?.release()
     return {
       ok: false,
       kind: 'different-server',
       message: 'This pairing link is for a different server.'
     }
   }
-  const pairingCode = await exchangeRemotePairingTicket({
-    pairingCode: args.pairingCode,
-    offer: verified.link.pairing,
-    hostCapabilities: verified.runtimeStatus.capabilities
-  })
   let environment: Awaited<ReturnType<typeof updateEnvironmentFromPairingCode>>
   try {
+    const pairingCode = await exchangeVerifiedPairingTicket(args.pairingCode, verified)
     environment = await updateEnvironmentFromPairingCode(userDataPath, existing.id, {
       pairingCode,
       // The verified same host may have restarted with a new runtimeId.
@@ -166,11 +183,54 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
     })
   } catch (error) {
     return pairingSaveFailure(error, 'repairSaveFailed')
+  } finally {
+    verified.relay?.release()
   }
+  applyVerifiedRelayRoute(environment.id, verified)
   return {
     ok: true,
     environment: redactRuntimeEnvironment(environment),
     runtimeStatus: verified.runtimeStatus
+  }
+}
+
+function exchangeVerifiedPairingTicket(
+  pairingCode: string,
+  verified: VerifiedPairingCode
+): Promise<string> {
+  const { relay } = verified
+  if (!relay) {
+    return exchangeRemotePairingTicket({
+      pairingCode,
+      offer: verified.link.pairing,
+      hostCapabilities: verified.runtimeStatus.capabilities
+    })
+  }
+  // The invite is spent and expires within minutes; the saved pairing keeps only what signs in.
+  const { relay: _spentInvite, ...offer } = verified.link.pairing
+  return exchangeRemotePairingTicket({
+    pairingCode: encodePairingOffer(offer),
+    offer,
+    hostCapabilities: verified.runtimeStatus.capabilities,
+    // The address may not answer from here; finish over the path pairing already proved.
+    connectionFor: (exchanged) => ({
+      ...relay.connection,
+      credential: { kind: 'token', deviceToken: exchanged.deviceToken }
+    })
+  })
+}
+
+/** The saved pairing is a new grant: it reaches Relay only if this link installed a credential for it. */
+function applyVerifiedRelayRoute(environmentId: string, verified: VerifiedPairingCode): void {
+  try {
+    if (verified.relay?.route) {
+      saveRuntimeEnvironmentRelayRoute(environmentId, verified.relay.route)
+    } else {
+      forgetRuntimeEnvironmentRelayRoute(environmentId)
+    }
+  } catch (error) {
+    // The server is paired and reachable at its address; only the Relay fallback is missing.
+    console.warn('[runtime-environments] Could not save the Orca Relay route:', error)
   }
 }
 

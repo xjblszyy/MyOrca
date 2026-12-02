@@ -1,8 +1,6 @@
+import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
-import {
-  getPreferredPairedRuntimeConnection,
-  type KnownRuntimeEnvironment
-} from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type { KnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeHostStatusOwner } from '../../../../shared/remote-runtime/host-status/runtime-host-status-owner'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { runtimeEnvironmentConnectionPairingKey as getPairingKey } from '../connections/runtime-environment-capability-evidence'
@@ -43,7 +41,7 @@ export function createRuntimeEnvironmentStatusOwnerRegistry({
     consume: (environment: KnownRuntimeEnvironment, owner: RuntimeHostStatusOwner) => T
   ): Promise<T> {
     const environment = await resolveEnvironment(userDataPath, selector)
-    const pairedConnection = getPreferredPairedRuntimeConnection(environment)
+    const pairedConnection = getRuntimeEnvironmentRouteConnection(environment)
     const key = `${userDataPath}\0${environment.pairingRevision ?? environment.createdAt}\0${getPairingKey(pairedConnection)}`
     let cached = statusOwners.get(environment.id)
     if (!cached || cached.key !== key || cached.owner.read().retired) {

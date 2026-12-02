@@ -1,3 +1,10 @@
+import { onRuntimeEnvironmentRemoved } from './catalog/runtime-environment-removal-hooks'
+import { onRuntimeEnvironmentStatusPublished } from './status/runtime-environment-status-owner'
+import {
+  configureRuntimeEnvironmentRelayRoutes,
+  forgetRuntimeEnvironmentRelayRoute,
+  noteRuntimeEnvironmentContactLost
+} from './relay/runtime-environment-relay-route'
 import { holdLaunchReconnectOptOuts } from '../ssh/ssh-host-user-disconnect'
 import { createAiVaultAssociationObserver } from '../ai-vault/ai-vault-projection-dependency'
 import { invalidateAiVaultHostLegCache } from '../ai-vault/ai-vault-host-leg-cache'
@@ -146,6 +153,7 @@ async function retireStateOfRemovedEnvironments(store: Store): Promise<void> {
 
 const pendingSubscriptions = new Map<string, PendingRuntimeSubscription>()
 let stopPreferenceWatch: (() => void) | undefined
+let stopRelayRouteWatches: (() => void) | null = null
 
 export async function registerRuntimeEnvironmentHandlers(
   store: Store,
@@ -177,6 +185,23 @@ export async function registerRuntimeEnvironmentHandlers(
     recordHostRepoCatalogAnswer(store, environment, method, response)
   )
   setManagedOrcadPairingRepairedListener(invalidateRuntimeEnvironmentTransport)
+  await configureRuntimeEnvironmentRelayRoutes({
+    userDataPath: getUserDataPath,
+    onRouteChanged: (environmentId) => {
+      void invalidateRuntimeEnvironmentTransport(environmentId)
+    }
+  })
+  stopRelayRouteWatches?.()
+  const stopStatusWatch = onRuntimeEnvironmentStatusPublished((snapshot) => {
+    if (snapshot.transport === 'disconnected') {
+      noteRuntimeEnvironmentContactLost(snapshot.environmentId)
+    }
+  })
+  const stopRemovalWatch = onRuntimeEnvironmentRemoved(forgetRuntimeEnvironmentRelayRoute)
+  stopRelayRouteWatches = () => {
+    stopStatusWatch()
+    stopRemovalWatch()
+  }
   setRefusedPairingHandlers({
     recover: async (environmentId) => {
       const { recoverRefusedManagedPairing } =

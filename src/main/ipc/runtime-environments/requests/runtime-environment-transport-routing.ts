@@ -1,3 +1,4 @@
+import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import {
   markEnvironmentUsedFromResponse,
   shouldUseCachedRequestConnection
@@ -107,8 +108,9 @@ export async function callRuntimeEnvironment(
             return prepared.failure
           }
           const { environment: currentEnvironment, expected } = prepared
-          const pairedConnection = getPreferredPairedRuntimeConnection(currentEnvironment)
-          endpoint = pairedConnection.endpoint
+          const pairedConnection = getRuntimeEnvironmentRouteConnection(currentEnvironment)
+          // Hints name the paired address, never the in-process Relay tunnel.
+          endpoint = getPreferredPairedRuntimeConnection(currentEnvironment).endpoint
           const effectiveTimeoutMs = timeoutMs ?? DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS
           const sharedControlEnvelope = shouldUseSharedControlEnvelope(method, params, envelope)
           const call = {

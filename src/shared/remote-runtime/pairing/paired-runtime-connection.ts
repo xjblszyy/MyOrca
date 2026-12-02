@@ -7,6 +7,8 @@ export type PairedRuntimeConnection = {
   hostPublicKeyB64: string
   credential: PairedE2EEAuthCredential
   pairedDeviceId?: string
+  /** Set when `endpoint` is a tunnel to Orca Relay: E2EE is then v2 bound to this Relay host id. */
+  relay?: { relayHostId: string }
 }
 
 type OfferConnectionFields = Pick<

@@ -1,8 +1,8 @@
+import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import { BrowserWindow, ipcMain } from 'electron'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
-import { getPreferredPairedRuntimeConnection } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import {
   RUNTIME_ENVIRONMENT_PORT_FORWARDS_CHANGED_CHANNEL,
   type RuntimeEnvironmentPortForwardsChanged
@@ -82,7 +82,7 @@ export function registerRuntimeEnvironmentPortForwardHandlers(options: {
         throw new Error(runtimeEnvironmentManualDisconnectReason(environmentId))
       }
       const environment = await resolveEnvironment(options.getUserDataPath(), environmentId)
-      return getPreferredPairedRuntimeConnection(environment)
+      return getRuntimeEnvironmentRouteConnection(environment)
     },
     onChanged: publishPortForwardsChanged,
     saved: {

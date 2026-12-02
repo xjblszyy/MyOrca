@@ -1,12 +1,10 @@
+import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import { getRuntimeDesktopSurface } from '../../../runtime/construction/runtime-desktop-surface'
 import { sendRemoteRuntimeRequestOnSocket } from '../../../../shared/remote-runtime/requests/remote-runtime-request-socket'
 import '../../../../shared/remote-runtime/protocol/protocol-version'
 import { REMOTE_RUNTIME_SHARED_CONTROL_CAPABILITY } from '../../../../shared/remote-runtime/protocol/host-runtime-capabilities'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
-import {
-  getPreferredPairedRuntimeConnection,
-  type KnownRuntimeEnvironment
-} from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type { KnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { managedOrcadRefusalNeedingUserCode } from '../../../managed-server/lifecycle/orcad-managed-tunnel-identity'
 import { recoverRefusedPairing } from '../pairing/runtime-environment-pairing-refusal-registry'
 import { recordRuntimeEnvironmentUsage } from '../../../../shared/remote-runtime/host-store/runtime-environment-usage-record'
@@ -79,7 +77,7 @@ export function createRuntimeEnvironmentStatusOwner(
     pause: () => void
   }
 ): RuntimeHostStatusOwner {
-  const connection = getPreferredPairedRuntimeConnection(environment)
+  const connection = getRuntimeEnvironmentRouteConnection(environment)
   let evidence = captureRuntimeEnvironmentCapabilityEvidence(environment.id, connection)
   const probe = async (signal: AbortSignal): Promise<RuntimeHostStatusResponse> => {
     const incarnation = getRuntimeEnvironmentCapabilityIncarnation(environment.id)

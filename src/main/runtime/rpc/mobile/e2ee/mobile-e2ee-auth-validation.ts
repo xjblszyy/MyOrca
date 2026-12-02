@@ -18,7 +18,7 @@ const V2_DEVICE_KEY_KEYS = new Set(['clientCapabilities', 'deviceId', 'devicePro
 export function classifyE2EEAuth(
   plaintext: string,
   v2Session: DesktopMobileE2EEV2Session | null,
-  // Direct sockets only: Relay token auth stays the exact mobile shape.
+  // Runtime clients (desktop, CLI, web) send capabilities with the token; phones never do.
   v2TokenCapabilities = false
 ): ClassifiedE2EEAuth {
   let auth: Record<string, unknown>

@@ -1,12 +1,10 @@
 import WebSocket from 'ws'
+import { openRemoteRuntimeSocket } from './remote-runtime-socket-connector'
 import type { PairedRuntimeConnection } from '../pairing/paired-runtime-connection'
 import type { PairedE2EEClientHandshake } from '../e2ee/paired-e2ee-client-handshake'
 import { createRemoteRuntimeClientHandshake } from '../remote-runtime-client-framing'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
-import {
-  remoteRuntimeConnectFailureMessage,
-  remoteRuntimeConnectOptions
-} from '../remote-runtime-connect-bound'
+import { remoteRuntimeConnectFailureMessage } from '../remote-runtime-connect-bound'
 import { REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES } from '../remote-runtime-memory-limits'
 import { remoteRuntimeUnavailableError } from './remote-runtime-request-frames'
 import { readSealedFrame, type RemoteRuntimeSealedFrame } from '../remote-runtime-sealed-frame'
@@ -94,7 +92,9 @@ function createSocket(
   | { ok: false; error: RemoteRuntimeClientError } {
   let handshake: PairedE2EEClientHandshake
   try {
-    handshake = createRemoteRuntimeClientHandshake(connection.hostPublicKeyB64)
+    handshake = createRemoteRuntimeClientHandshake(connection.hostPublicKeyB64, {
+      relayHostId: connection.relay?.relayHostId
+    })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     return {
@@ -109,12 +109,10 @@ function createSocket(
     return {
       ok: true,
       // Why: no runtime frame exceeds this, so a larger one is a broken peer, not a payload to buffer.
-      ws: new WebSocket(
+      ws: openRemoteRuntimeSocket(
         connection.endpoint,
-        remoteRuntimeConnectOptions(
-          { maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES },
-          connectTimeoutMs
-        )
+        { maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES },
+        connectTimeoutMs
       ),
       handshake
     }

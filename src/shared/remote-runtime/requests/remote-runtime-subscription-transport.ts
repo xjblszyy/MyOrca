@@ -2,6 +2,7 @@ import { closeRemoteRuntimeSocket } from '../remote-runtime-socket-close'
 import { throwIfSignalAborted, abortSignalReason } from '../../concurrency/abort-signal-reason'
 import { randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
+import { openRemoteRuntimeSocket } from './remote-runtime-socket-connector'
 import type { PairedRuntimeConnection } from '../pairing/paired-runtime-connection'
 import {
   formatRemoteRuntimeCloseMessage,
@@ -12,10 +13,7 @@ import {
   createRemoteRuntimeClientHandshake
 } from '../remote-runtime-client-framing'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
-import {
-  remoteRuntimeConnectFailureMessage,
-  remoteRuntimeConnectOptions
-} from '../remote-runtime-connect-bound'
+import { remoteRuntimeConnectFailureMessage } from '../remote-runtime-connect-bound'
 import {
   isRemoteRuntimeBinaryFrameWithinLimit,
   REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES,
@@ -53,7 +51,9 @@ export async function subscribeRemoteRuntimeTransport<TResult>(
     idlePassive: options?.idlePassive
   })
   return await new Promise((resolve, reject) => {
-    const handshake = createRemoteRuntimeClientHandshake(connection.hostPublicKeyB64)
+    const handshake = createRemoteRuntimeClientHandshake(connection.hostPublicKeyB64, {
+      relayHostId: connection.relay?.relayHostId
+    })
     let settled = false
     let closing = false
     let terminalFailure = false
@@ -208,15 +208,15 @@ export async function subscribeRemoteRuntimeTransport<TResult>(
       return
     }
     const disableDeflate = options?.perMessageDeflate === false || method === 'browser.screencast'
-    const connectOptions = remoteRuntimeConnectOptions(
-      {
-        maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES,
-        ...(disableDeflate ? { perMessageDeflate: false } : {})
-      },
-      options?.connectTimeoutMs
-    )
     try {
-      ws = new WebSocket(connection.endpoint, connectOptions)
+      ws = openRemoteRuntimeSocket(
+        connection.endpoint,
+        {
+          maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES,
+          ...(disableDeflate ? { perMessageDeflate: false } : {})
+        },
+        options?.connectTimeoutMs
+      )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       fail(new RemoteRuntimeClientError('invalid_argument', `Invalid remote endpoint: ${message}`))

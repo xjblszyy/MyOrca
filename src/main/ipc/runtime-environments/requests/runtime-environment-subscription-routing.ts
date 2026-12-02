@@ -1,5 +1,5 @@
+import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
-import { getPreferredPairedRuntimeConnection } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { desktopRuntimeClientCapabilities } from '../connections/runtime-environment-shared-control-policy'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import {
@@ -73,7 +73,7 @@ export async function subscribeRuntimeEnvironment(
     signal
   )
   throwIfSignalAborted(signal)
-  const pairedConnection = getPreferredPairedRuntimeConnection(environment)
+  const pairedConnection = getRuntimeEnvironmentRouteConnection(environment)
   const effectiveTimeoutMs = timeoutMs ?? DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS
   let markedUsed = false
   const markUsedOnce = (runtimeId: string): void => {

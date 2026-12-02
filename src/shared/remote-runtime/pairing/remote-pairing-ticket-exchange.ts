@@ -1,6 +1,9 @@
 import type { PairingOffer } from './mobile-relay-pairing-offer'
 import { encodePairingOffer } from './pairing'
-import { pairedRuntimeConnectionFromOffer } from './paired-runtime-connection'
+import {
+  pairedRuntimeConnectionFromOffer,
+  type PairedRuntimeConnection
+} from './paired-runtime-connection'
 import {
   EXCHANGE_PAIRING_TICKET_METHOD,
   PAIRING_TICKET_EXCHANGE_RUNTIME_CAPABILITY
@@ -26,15 +29,18 @@ export async function exchangeRemotePairingTicket(args: {
   hostCapabilities: readonly string[] | undefined
   send?: typeof sendRemoteRuntimeRequestOnSocket
   timeoutMs?: number
+  /** Dial somewhere other than the link's own address, such as an Orca Relay tunnel to the host. */
+  connectionFor?: (offer: PairingOffer) => PairedRuntimeConnection
 }): Promise<string> {
   if (!args.hostCapabilities?.includes(PAIRING_TICKET_EXCHANGE_RUNTIME_CAPABILITY)) {
     return args.pairingCode
   }
   const deviceToken = randomHexToken()
   const send = args.send ?? sendRemoteRuntimeRequestOnSocket
+  const connectionFor = args.connectionFor ?? pairedRuntimeConnectionFromOffer
   try {
     const response = await send(
-      pairedRuntimeConnectionFromOffer(args.offer),
+      connectionFor(args.offer),
       EXCHANGE_PAIRING_TICKET_METHOD,
       { deviceToken },
       args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,
@@ -53,7 +59,7 @@ export async function exchangeRemotePairingTicket(args: {
     // client's first later use would not know the new token. The host already stored it, so a
     // failure here still leaves the new token working.
     await send(
-      pairedRuntimeConnectionFromOffer(exchanged),
+      connectionFor(exchanged),
       'status.get',
       undefined,
       args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,

@@ -1,3 +1,4 @@
+import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { getPreferredPairedRuntimeConnection } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import {
@@ -39,7 +40,7 @@ export function createOrchestrationEnvironmentTransport(): OrchestrationEnvironm
     call: async (selector, method, params, timeoutMs, envelope, expectedPairingRevision, send) => {
       if (send?.readyOnly) {
         const environment = await resolveEnvironment(registryRoot(), selector)
-        const connection = getPreferredPairedRuntimeConnection(environment)
+        const connection = getRuntimeEnvironmentRouteConnection(environment)
         const { isRemoteRuntimeConnectionReady } =
           await import('../connections/runtime-environment-request-connections')
         if (!isRemoteRuntimeConnectionReady(environment.id, connection)) {

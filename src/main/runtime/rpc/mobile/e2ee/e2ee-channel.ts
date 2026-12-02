@@ -243,7 +243,8 @@ export class E2EEChannel {
     const authentication = authenticateMobileE2EE({
       plaintext,
       v2Session: this.v2Session,
-      v2TokenCapabilities: this.transportContext.transport === 'direct',
+      // Phones never send them; a paired Orca reaching this host through Relay declares them as on direct.
+      v2TokenCapabilities: true,
       resolveDevice: this.resolvers.resolveAuthenticatedDevice,
       resolveDeviceKey: this.resolvers.resolveAuthenticatedDeviceKey
     })

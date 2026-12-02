@@ -62,6 +62,8 @@ type SwitchCloudServerPorts = {
   packaged: boolean
   stopRelay: () => void
   restartRelay: () => void
+  /** Drops this computer's saved routes to other servers through the relay it is leaving. */
+  forgetRelayRoutes?: (relayDirectorUrl: string) => void
 }
 
 export async function switchCloudServer(
@@ -94,6 +96,13 @@ export async function switchCloudServer(
       )
       await ports.account.signOut()
       await persist()
+      if (
+        oldConfig.configured &&
+        (!nextConfig.configured ||
+          nextConfig.config.relayDirectorUrl !== oldConfig.config.relayDirectorUrl)
+      ) {
+        ports.forgetRelayRoutes?.(oldConfig.config.relayDirectorUrl)
+      }
       return settings
     } finally {
       ports.restartRelay()

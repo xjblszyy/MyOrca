@@ -9,6 +9,7 @@ import {
 } from './e2ee/paired-e2ee-framing-policy'
 import { NODE_PAIRED_E2EE_PRIMITIVES } from './e2ee/node/paired-e2ee-node-primitives'
 import { remoteRuntimeE2EEV2HostLatchStore } from './e2ee/node/remote-runtime-e2ee-v2-host-latch'
+import type { PairedRuntimeConnection } from './pairing/paired-runtime-connection'
 import { RemoteRuntimeClientError } from './remote-runtime-client-error'
 import {
   E2EE_V2_AES256GCM_RUNTIME_CAPABILITY,
@@ -84,6 +85,8 @@ type HandshakeOptions = {
   probeV2?: boolean
   // Legacy dial to a latched host that only reads its status (see latchedHostPredatesV2Token).
   latchedHostCheck?: boolean
+  // The socket crosses Orca Relay: v2 bound to this Relay host id, with no legacy fallback.
+  relayHostId?: string
 }
 
 /**
@@ -97,6 +100,9 @@ export function createRemoteRuntimeClientHandshake(
 ): RemoteRuntimeClientHandshake {
   const store = remoteRuntimeE2EEV2HostLatchStore()
   const policy = framingPolicyFor(hostPublicKeyB64, store)
+  if (options.relayHostId) {
+    return createRelayHandshake(hostPublicKeyB64, options.relayHostId, policy)
+  }
   const latched = store.isLatched(hostPublicKeyB64) === true
   const framing = options.latchedHostCheck
     ? 'legacy'
@@ -161,6 +167,38 @@ export function createRemoteRuntimeClientHandshake(
   }
 }
 
+// The relay operator sits on this path, so only v2 pinned to the paired host key is ever spoken.
+function createRelayHandshake(
+  hostPublicKeyB64: string,
+  relayHostId: string,
+  policy: PairedE2EEFramingPolicy
+): RemoteRuntimeClientHandshake {
+  const handshake = createPairedE2EEClientHandshake({
+    primitives: NODE_PAIRED_E2EE_PRIMITIVES,
+    hostPublicKeyB64,
+    framing: 'v2',
+    transport: 'relay',
+    relayHostId,
+    v2TokenCapabilities: true,
+    parseJson: parseRemoteRuntimeJsonText,
+    serializeJson: serializeRemoteRuntimePayload
+  })
+  return {
+    ...handshake,
+    observeStatusResult: (result) =>
+      observeRemoteRuntimeHostStatusCapabilities(hostPublicKeyB64, result),
+    classifyAuthReply: (plaintext) => {
+      const reply = handshake.classifyAuthReply(plaintext)
+      if (reply.kind === 'authenticated') {
+        // The pinned host proved v2 here too, so its direct address never gets legacy again.
+        policy.noteV2Authenticated()
+      }
+      return reply
+    },
+    v2Refusal: () => null
+  }
+}
+
 type FramingDial<TResult> = {
   attempt: (handshake: RemoteRuntimeClientHandshake) => Promise<TResult>
   readStatus: (
@@ -176,10 +214,15 @@ type FramingDial<TResult> = {
  * releases the latch, so a refusal faked on the path cannot force legacy.
  */
 export async function withRemoteRuntimeFramingFallback<TResult>(
-  hostPublicKeyB64: string,
+  connection: Pick<PairedRuntimeConnection, 'hostPublicKeyB64' | 'relay'>,
   dial: FramingDial<TResult>
 ): Promise<TResult> {
-  const first = createRemoteRuntimeClientHandshake(hostPublicKeyB64, { probeV2: true })
+  const { hostPublicKeyB64 } = connection
+  // Through Orca Relay there is one v2 attempt: it reports no refusal, so nothing below redials.
+  const first = createRemoteRuntimeClientHandshake(
+    hostPublicKeyB64,
+    connection.relay ? { relayHostId: connection.relay.relayHostId } : { probeV2: true }
+  )
   try {
     return await dial.attempt(first)
   } catch (error) {

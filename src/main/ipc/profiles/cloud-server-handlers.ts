@@ -1,3 +1,4 @@
+import { forgetRuntimeEnvironmentRelayRoutesForDirector } from '../runtime-environments/relay/runtime-environment-relay-route'
 import { app, ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaAccountService } from '../../orca-profiles/orca-account-service'
@@ -38,7 +39,8 @@ export function registerCloudServerHandlers(store: Store, account: OrcaAccountSe
           state.core.relayHost?.signOutStarted()
           state.core.relayHost?.stop()
         },
-        restartRelay: () => replaceMainProcessRelayService(runtimeRpc)
+        restartRelay: () => replaceMainProcessRelayService(runtimeRpc),
+        forgetRelayRoutes: forgetRuntimeEnvironmentRelayRoutesForDirector
       })
     } finally {
       broadcastOrcaProfileAuthStatusChanged()

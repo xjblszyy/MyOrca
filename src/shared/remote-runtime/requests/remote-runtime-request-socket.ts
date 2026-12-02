@@ -1,4 +1,5 @@
 import WebSocket from 'ws'
+import { openRemoteRuntimeSocket } from './remote-runtime-socket-connector'
 import { abortSignalReason, throwIfSignalAborted } from '../../concurrency/abort-signal-reason'
 import type { PairedRuntimeConnection } from '../pairing/paired-runtime-connection'
 import type { RuntimeCapability } from '../protocol/protocol-version'
@@ -12,10 +13,7 @@ import {
   type RemoteRuntimeClientHandshake
 } from '../remote-runtime-client-framing'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
-import {
-  remoteRuntimeConnectFailureMessage,
-  remoteRuntimeConnectOptions
-} from '../remote-runtime-connect-bound'
+import { remoteRuntimeConnectFailureMessage } from '../remote-runtime-connect-bound'
 import { REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES } from '../remote-runtime-memory-limits'
 import {
   releaseRemoteRuntimePreparedRequest,
@@ -234,10 +232,9 @@ export async function sendRemoteRuntimeRequestOnSocket<TResult>(
           return
         }
         try {
-          ws = new WebSocket(
-            connection.endpoint,
-            remoteRuntimeConnectOptions({ maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES })
-          )
+          ws = openRemoteRuntimeSocket(connection.endpoint, {
+            maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES
+          })
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
           return finishError(
@@ -301,7 +298,7 @@ export async function sendRemoteRuntimeRequestOnSocket<TResult>(
     })
   const dialed = latchedHostCheck
     ? attempt(latchedHostCheck)
-    : withRemoteRuntimeFramingFallback(connection.hostPublicKeyB64, {
+    : withRemoteRuntimeFramingFallback(connection, {
         attempt,
         signal,
         readStatus: (handshake) =>
