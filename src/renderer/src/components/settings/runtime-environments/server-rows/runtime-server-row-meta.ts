@@ -35,6 +35,27 @@ export function getRuntimeServerRoute(
     : null
 }
 
+function getRelayFailureText(
+  failure: RuntimeServerRowState['relayFailure'],
+  t: Translate
+): string | null {
+  if (failure === 'credential-refused') {
+    return t(
+      'auto.components.settings.serverList.relayAccessEnded',
+      'Orca Relay no longer accepts this access. Pair again with a new link from the server.'
+    )
+  }
+  if (failure === 'host-offline') {
+    return t(
+      'auto.components.settings.serverList.relayHostOffline',
+      'The server is not connected to Orca Relay.'
+    )
+  }
+  return failure === 'unreachable'
+    ? t('auto.components.settings.serverList.relayUnreachable', 'Could not reach Orca Relay.')
+    : null
+}
+
 /** Explain problems without repeating status; Last seen adds time to the Unreachable indicator. */
 export function getRuntimeServerProblemLine(
   {
@@ -51,7 +72,8 @@ export function getRuntimeServerProblemLine(
     row: Pick<
       RuntimeServerRowState,
       'accessRevoked' | 'serverReplaced' | 'problem' | 'probeFailed' | 'compatibilityBlocked'
-    >
+    > &
+      Partial<Pick<RuntimeServerRowState, 'relayFailure'>>
     remoteUpdate: RemoteServerUpdateEntry | undefined
     managedStatusError: string | null
     managedSummary: string | null
@@ -89,6 +111,11 @@ export function getRuntimeServerProblemLine(
       text: t('auto.components.settings.RemoteServerUpdateStatus.failed', 'Update failed'),
       destructive: true
     }
+  }
+  // Names what the user can do; the generic unreachable line would only say when it last worked.
+  const relayProblem = getRelayFailureText(row.relayFailure, t)
+  if (relayProblem && row.probeFailed) {
+    return { text: relayProblem, destructive: row.relayFailure === 'credential-refused' }
   }
   if (row.probeFailed) {
     const when = environment.lastUsedAt

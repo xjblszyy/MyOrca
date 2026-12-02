@@ -14947,7 +14947,11 @@
           "add": "Add",
           "noServers": "No servers",
           "makeLocalDefault": "Open new projects on this computer",
-          "updateArrow": "→ {{version}}"
+          "updateArrow": "→ {{version}}",
+          "relayAccessEnded": "Orca Relay no longer accepts this access. Pair again with a new link from the server.",
+          "relayHostOffline": "The server is not connected to Orca Relay.",
+          "relayUnreachable": "Could not reach Orca Relay.",
+          "throughRelay": "Through Orca Relay"
         },
         "sshBulkRemove": {
           "removedCount": "{{count}} removed",

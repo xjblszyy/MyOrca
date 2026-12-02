@@ -40,6 +40,9 @@ export type RuntimeServerRowState = {
   descriptorStatus: RuntimeStatus | null | undefined
   hostDescriptorText: string | null
   title: string
+  /** Set while this server's connections go through Orca Relay. */
+  viaRelay: boolean
+  relayFailure: NonNullable<RuntimeEnvironmentStatus['snapshot']>['relayFailure']
 }
 
 const selectEntry = (entry: RuntimeEnvironmentStatus | undefined) => entry
@@ -116,7 +119,9 @@ export function useRuntimeServerRowState(
     serverReplaced,
     descriptorStatus,
     hostDescriptorText: hostDisplay.descriptorLine,
-    title: hostDisplay.title
+    title: hostDisplay.title,
+    viaRelay: runtimeStatusEntry?.snapshot?.route === 'relay',
+    relayFailure: runtimeStatusEntry?.snapshot?.relayFailure
   }
 }
 

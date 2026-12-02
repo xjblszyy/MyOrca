@@ -198,7 +198,10 @@ export function RuntimeServerRow({
     remoteUpdate?.phase === 'available'
       ? getRuntimeServerVersionText(undefined, remoteUpdate.targetVersion, t)
       : null
-  const infoParts = [sshRoute ?? address, versionText].filter(Boolean)
+  const relayRoute = row.viaRelay
+    ? t('auto.components.settings.serverList.throughRelay', 'Through Orca Relay')
+    : null
+  const infoParts = [relayRoute ?? sshRoute ?? address, versionText].filter(Boolean)
   const newerThanAppText = getRuntimeServerNewerThanAppText(remoteUpdate, t)
 
   // Narrow rows that already spell out the status leave the full problem to Details.

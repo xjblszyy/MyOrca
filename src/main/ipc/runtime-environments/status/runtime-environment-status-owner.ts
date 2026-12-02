@@ -1,3 +1,4 @@
+import { withRuntimeEnvironmentRoute } from '../relay/runtime-environment-relay-route-status'
 import { getRuntimeEnvironmentRouteConnection } from '../relay/runtime-environment-relay-route'
 import { getRuntimeDesktopSurface } from '../../../runtime/construction/runtime-desktop-surface'
 import { sendRemoteRuntimeRequestOnSocket } from '../../../../shared/remote-runtime/requests/remote-runtime-request-socket'
@@ -181,7 +182,8 @@ export function createRuntimeEnvironmentStatusOwner(
       }
       return capable && active
     },
-    publish: (snapshot) => {
+    publish: (published) => {
+      const snapshot = withRuntimeEnvironmentRoute(published)
       getRuntimeDesktopSurface().sendToRenderers?.(RUNTIME_HOST_STATUS_CHANNEL, snapshot)
       for (const listener of statusListeners) {
         listener(snapshot)

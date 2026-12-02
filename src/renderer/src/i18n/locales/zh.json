@@ -13890,7 +13890,11 @@
           "setUp": "设置",
           "overYourSsh": "通过你的 SSH 连接",
           "newerThanApp": "版本高于此应用（v{{version}}）",
-          "installViaSsh": "通过 SSH 安装"
+          "installViaSsh": "通过 SSH 安装",
+          "relayAccessEnded": "Orca Relay 不再接受此访问。请在服务器上生成新链接并重新配对。",
+          "relayHostOffline": "服务器未连接到 Orca Relay。",
+          "relayUnreachable": "无法连接 Orca Relay。",
+          "throughRelay": "通过 Orca Relay"
         },
         "networkAddress": {
           "tailscale": "Tailscale · {{address}}",

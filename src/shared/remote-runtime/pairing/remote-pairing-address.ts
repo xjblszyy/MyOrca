@@ -8,6 +8,8 @@ export type ParsedHostAccessLink = {
   pairing: PairingOffer
   displayEndpoint: string
   endpointKind: RemotePairingEndpointKind
+  /** The link can also reach its server through Orca Relay. */
+  viaRelay: boolean
 }
 
 export type HostAccessLinkErrorKind =
@@ -146,7 +148,13 @@ export function parseHostAccessLink(input: string): ParseHostAccessLinkResult {
     value: {
       pairing,
       displayEndpoint: endpoint.host,
-      endpointKind: classifyRemotePairingHostname(endpoint.hostname)
+      endpointKind: classifyRemotePairingHostname(endpoint.hostname),
+      viaRelay: pairing.relay !== undefined
     }
   }
+}
+
+/** A host shared through Orca Relay may advertise only its own loopback; Relay, not a tunnel, reaches it. */
+export function hostAccessLinkNeedsTunnel(link: ParsedHostAccessLink): boolean {
+  return link.endpointKind === 'loopback' && !link.viaRelay
 }

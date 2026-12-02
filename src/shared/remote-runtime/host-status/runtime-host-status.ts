@@ -23,6 +23,10 @@ export type RuntimeHostStatusSnapshot = {
   transport: 'unknown' | 'connecting' | 'ready' | 'disconnected'
   remoteControl?: RemoteRuntimeSharedConnectionDiagnostics | null
   retired?: true
+  /** Only for a server paired with Orca Relay: the path its connections take now. */
+  route?: 'direct' | 'relay'
+  /** Why the last Relay attempt failed; cleared by the next one the relay admits. */
+  relayFailure?: 'credential-refused' | 'host-offline' | 'unreachable'
 }
 
 /** Share projected status and its snapshot evidence; optional fields let structural copies silently miss new semantics. */
