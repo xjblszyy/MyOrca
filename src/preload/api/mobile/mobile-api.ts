@@ -4,6 +4,23 @@ import type { RuntimePairingReach } from '../../../shared/remote-runtime/pairing
 import type { MobileRelayMintFailure } from '../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import type { RuntimeAccessGrant } from '../../../shared/remote-runtime/host-catalog/runtime-access-grants'
 
+export type RuntimePairingUrlResult =
+  | {
+      available: false
+      reason?: 'network_exposure_failed'
+      guidance?: string
+      relayFailure?: MobileRelayMintFailure
+    }
+  | {
+      available: true
+      pairingUrl: string
+      webClientUrl: string | null
+      endpoint: string | null
+      deviceId: string
+      expiresAt: number | null
+      viaRelay?: true
+    }
+
 export type MobileApi = {
   listNetworkInterfaces: () => Promise<{
     interfaces: { name: string; address: string; hasDefaultRoute?: boolean }[]
@@ -54,21 +71,9 @@ export type MobileApi = {
     address?: string
     rotate?: boolean
     reach?: RuntimePairingReach
-  }) => Promise<
-    | {
-        available: false
-        reason?: 'network_exposure_failed'
-        guidance?: string
-      }
-    | {
-        available: true
-        pairingUrl: string
-        webClientUrl: string | null
-        endpoint: string
-        deviceId: string
-        expiresAt: number | null
-      }
-  >
+    /** Mint a link that also carries Orca Relay; main picks the direct address. */
+    relay?: boolean
+  }) => Promise<RuntimePairingUrlResult>
   listDevices: () => Promise<{
     devices: {
       deviceId: string

@@ -3,7 +3,10 @@ import type { GlobalSettings } from '../../../../../../shared/settings/global-se
 
 export const RUNTIME_PAIRING_LOOPBACK_ADDRESS = '127.0.0.1'
 
-export type RuntimePairingIntent = 'another' | 'local' | 'custom'
+/** Stands in for the address of a Relay link, which is not tied to a picked one. */
+export const RUNTIME_PAIRING_RELAY_SELECTION = 'orca-relay'
+
+export type RuntimePairingIntent = 'another' | 'local' | 'custom' | 'relay'
 
 export type RuntimePairingInterface = NonNullable<GlobalSettings['runtimePairingInterface']>
 
@@ -113,7 +116,9 @@ export function selectRuntimePairingIntent(
       ? RUNTIME_PAIRING_LOOPBACK_ADDRESS
       : intent === 'another'
         ? resolveAnotherDeviceAddress(networkInterfaces, '', chosenInterface)
-        : customAddress
+        : intent === 'relay'
+          ? RUNTIME_PAIRING_RELAY_SELECTION
+          : customAddress
   runtimePairingLinkCache.selectedAddress = selectedAddress
   return selectedAddress
 }

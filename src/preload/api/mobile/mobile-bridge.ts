@@ -4,6 +4,7 @@ import type { MobilePairingConnectionMode } from '../../../shared/remote-runtime
 import type { RuntimePairingReach } from '../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import type { MobileRelayMintFailure } from '../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import type { PreloadApi } from '../../api-types'
+import type { RuntimePairingUrlResult } from './mobile-api'
 
 export const mobileApi = {
   listNetworkInterfaces: (): Promise<{
@@ -46,17 +47,8 @@ export const mobileApi = {
     rotate?: boolean
     // Gate host-wide exposure on the chosen reach: a loopback address may front an SSH tunnel.
     reach?: RuntimePairingReach
-  }): Promise<
-    | { available: false; reason?: 'network_exposure_failed'; guidance?: string }
-    | {
-        available: true
-        pairingUrl: string
-        webClientUrl: string | null
-        endpoint: string
-        deviceId: string
-        expiresAt: number | null
-      }
-  > => ipcRenderer.invoke('mobile:getRuntimePairingUrl', args),
+    relay?: boolean
+  }): Promise<RuntimePairingUrlResult> => ipcRenderer.invoke('mobile:getRuntimePairingUrl', args),
 
   listDevices: (): Promise<{
     devices: {

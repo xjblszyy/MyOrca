@@ -8,7 +8,13 @@ import { describeNetworkAddress } from './network-address-label'
 import { AddressPicker, type AddressOption } from '../../../network/AddressPicker'
 import { parseServerShareAddress } from '../../../../../../shared/network/server-share-address'
 import { GeneratedUrlRow, UnavailableUrlRow } from './RuntimePairingGeneratedUrlRows'
-import type { RuntimePairingIntent, RuntimePairingInterface } from './runtime-pairing-link-state'
+import {
+  RUNTIME_PAIRING_RELAY_SELECTION,
+  type RuntimePairingIntent,
+  type RuntimePairingInterface
+} from './runtime-pairing-link-state'
+import { runtimePairingIntentOptions } from './runtime-pairing-intent-options'
+import { RuntimeRelaySharePanel, useRuntimeRelayShareReady } from './RuntimeRelaySharePanel'
 import type { RuntimePairingLinkExpiry } from './use-runtime-pairing-link-expiry'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
@@ -63,47 +69,24 @@ export function RuntimePairingGeneratorForm({
     value: networkInterface.address,
     label: describeNetworkAddress(networkInterface.name, networkInterface.address, t)
   }))
-  const intentOptions: { value: RuntimePairingIntent; label: string; description: string }[] = [
-    {
-      value: 'another',
-      label: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.anotherDevice',
-        'Another device'
-      ),
-      description: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.anotherDeviceHelp',
-        'Tailscale, LAN, or another reachable address'
-      )
-    },
-    {
-      value: 'local',
-      label: t('auto.components.settings.RuntimePairingUrlGenerator.thisComputer', 'This computer'),
-      description: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.localOnlyHelp',
-        'A browser or Orca client on this computer'
-      )
-    },
-    {
-      value: 'custom',
-      label: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.customAddress',
-        'Custom address'
-      ),
-      description: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.customAddressHelp',
-        'SSH tunnel, reverse proxy, or custom hostname'
-      )
-    }
-  ]
+  const intentOptions = runtimePairingIntentOptions(t)
+  const viaRelay = intent === 'relay'
+  const relayReady = useRuntimeRelayShareReady()
+  const generatedViaRelay = generatedAddress === RUNTIME_PAIRING_RELAY_SELECTION
   const generatedIsCurrent = generatedAddress === selectedAddress
   // Why: while the chosen interface is disconnected, its alert already says what to do.
   const staleGeneratedLink =
-    generatedAddress !== null && !generatedIsCurrent && !grantRemoved && !disconnectedInterface
+    generatedAddress !== null &&
+    !generatedIsCurrent &&
+    !grantRemoved &&
+    !disconnectedInterface &&
+    !viaRelay
   const showLink = generatedIsCurrent && !grantRemoved && linkExpiry?.kind !== 'expired'
   const customAddressResult =
     intent === 'custom' ? parseServerShareAddress(selectedAddress) : { ok: true as const }
   const customAddressInvalid = selectedAddress !== '' && !customAddressResult.ok
   const canGenerate =
+    (!viaRelay || relayReady) &&
     selectedAddress !== '' &&
     (intent !== 'another' ||
       networkInterfaces.some((networkInterface) => networkInterface.address === selectedAddress)) &&
@@ -145,7 +128,9 @@ export function RuntimePairingGeneratorForm({
           </p>
         </div>
 
-        {intent === 'local' ? (
+        {viaRelay ? (
+          <RuntimeRelaySharePanel />
+        ) : intent === 'local' ? (
           <div className="rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
             <div className="font-medium">
               {t(
@@ -336,7 +321,7 @@ export function RuntimePairingGeneratorForm({
         </div>
       </div>
 
-      {showLink && webClientUrl ? (
+      {generatedViaRelay ? null : showLink && webClientUrl ? (
         <GeneratedUrlRow
           label={t(
             'auto.components.settings.RuntimePairingUrlGenerator.browserLinkLabel',
@@ -369,10 +354,17 @@ export function RuntimePairingGeneratorForm({
             'auto.components.settings.RuntimePairingUrlGenerator.accessLinkLabel',
             'Access link'
           )}
-          description={t(
-            'auto.components.settings.RuntimePairingUrlGenerator.accessLinkHelp',
-            'Paste this into Add server on the other Orca.'
-          )}
+          description={
+            generatedViaRelay
+              ? t(
+                  'auto.components.settings.RuntimePairingUrlGenerator.relayAccessLinkHelp',
+                  'Paste this into Add server on the other Orca. It works once.'
+                )
+              : t(
+                  'auto.components.settings.RuntimePairingUrlGenerator.accessLinkHelp',
+                  'Paste this into Add server on the other Orca.'
+                )
+          }
           value={runtimePairingUrl}
           copied={copiedTarget === 'pairing'}
           onCopy={() => onCopy('pairing', runtimePairingUrl)}

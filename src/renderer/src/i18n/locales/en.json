@@ -10766,7 +10766,10 @@
           "accessLinkHelp": "Paste this into Add server on the other Orca.",
           "staleAddressCreate": "The connection address changed. Create a new link for {{address}}.",
           "linkExpired": "Link expired",
-          "unusedLinkExpires": "Unused link expires at {{time}}"
+          "unusedLinkExpires": "Unused link expires at {{time}}",
+          "anyNetwork": "Any network",
+          "anyNetworkHelp": "Through Orca Relay when there is no direct path",
+          "relayAccessLinkHelp": "Paste this into Add server on the other Orca. It works once."
         },
         "Settings": {
           "3bf149e873": "Project Settings > {{value0}}",
@@ -15531,6 +15534,18 @@
           "cancel": "Cancel",
           "confirm": "Remove",
           "unknownHost": "Unknown host"
+        },
+        "RuntimeRelayShare": {
+          "title": "Orca Relay",
+          "unavailable": "Orca Relay isn’t available in this build. Share over LAN, Tailscale, or a custom address.",
+          "ready": "The other Orca tries this computer’s LAN or Tailscale address first, then Orca Relay. Traffic stays end-to-end encrypted.",
+          "signInRequired": "Sign in to an Orca account to share through Orca Relay.",
+          "signInAgain": "Sign in again",
+          "signIn": "Sign in",
+          "unavailableHere": "Orca Relay isn’t available on this computer. Share over LAN, Tailscale, or a custom address.",
+          "signedOut": "Your Orca account session expired. Sign in again to share through Orca Relay.",
+          "notEntitled": "Orca Relay isn’t included with this Orca account.",
+          "mintFailed": "Orca Relay could not create a link. Check this computer’s internet connection and try again, or share over LAN or Tailscale."
         }
       },
       "right": {

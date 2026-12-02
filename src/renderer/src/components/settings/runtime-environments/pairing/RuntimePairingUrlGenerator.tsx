@@ -20,6 +20,7 @@ import {
   selectRuntimePairingIntent,
   type RuntimePairingIntent
 } from './runtime-pairing-link-state'
+import { runtimeRelayShareFailureText } from './runtime-relay-share-failure-text'
 import { useRuntimePairingLinkExpiry } from './use-runtime-pairing-link-expiry'
 import { useRuntimePairingUrlCopy } from './use-runtime-pairing-url-copy'
 
@@ -154,18 +155,23 @@ export function RuntimePairingUrlGenerator({
     }
     setIsGeneratingPairing(true)
     try {
-      const result = await window.api.mobile.getRuntimePairingUrl({
-        address,
-        rotate: true,
-        // Send declared reach with the address; loopback alone cannot distinguish local-only intent from a tunnel frontend.
-        reach: runtimePairingReachForIntent(intent)
-      })
+      const result = await window.api.mobile.getRuntimePairingUrl(
+        intent === 'relay'
+          ? { rotate: true, relay: true }
+          : {
+              address,
+              rotate: true,
+              // Send declared reach with the address; loopback alone cannot distinguish local-only intent from a tunnel frontend.
+              reach: runtimePairingReachForIntent(intent)
+            }
+      )
       if (!result.available) {
         clearGeneratedUrls()
         if (mountedRef.current) {
           // Prefer specific exposure guidance after widening failure, with generic fallback for other unavailable cases (STA-2370).
           toast.error(
             result.guidance ??
+              (result.relayFailure ? runtimeRelayShareFailureText(result.relayFailure, t) : null) ??
               t(
                 'auto.components.settings.RuntimePairingUrlGenerator.2752126f3e',
                 'Runtime pairing is unavailable.'

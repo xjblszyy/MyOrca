@@ -9611,7 +9611,10 @@
           "accessLinkHelp": "将其粘贴到另一个 Orca 的“添加服务器”中",
           "staleAddressCreate": "连接地址已更改，请为 {{address}} 创建新链接",
           "linkExpired": "链接已过期",
-          "unusedLinkExpires": "未使用的链接将于 {{time}} 过期"
+          "unusedLinkExpires": "未使用的链接将于 {{time}} 过期",
+          "anyNetwork": "任意网络",
+          "anyNetworkHelp": "没有直连路径时通过 Orca Relay",
+          "relayAccessLinkHelp": "将其粘贴到另一个 Orca 的“添加服务器”中，仅可使用一次"
         },
         "Settings": {
           "3bf149e873": "项目设置 > {{value0}}",
@@ -14405,6 +14408,18 @@
           "cancel": "取消",
           "confirm": "移除",
           "unknownHost": "未知主机"
+        },
+        "RuntimeRelayShare": {
+          "title": "Orca Relay",
+          "unavailable": "此版本不提供 Orca Relay。请通过局域网、Tailscale 或自定义地址共享。",
+          "ready": "另一个 Orca 会先尝试这台电脑的局域网或 Tailscale 地址，然后再使用 Orca Relay。流量始终端到端加密。",
+          "signInRequired": "登录 Orca 账号后才能通过 Orca Relay 共享。",
+          "signInAgain": "重新登录",
+          "signIn": "登录",
+          "unavailableHere": "这台电脑上无法使用 Orca Relay。请通过局域网、Tailscale 或自定义地址共享。",
+          "signedOut": "你的 Orca 账号会话已过期。重新登录后才能通过 Orca Relay 共享。",
+          "notEntitled": "此 Orca 账号不包含 Orca Relay。",
+          "mintFailed": "Orca Relay 无法创建链接。请检查这台电脑的网络连接后重试，或通过局域网或 Tailscale 共享。"
         }
       },
       "right": {

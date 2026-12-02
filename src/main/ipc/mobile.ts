@@ -127,14 +127,19 @@ export function registerMobileHandlers(
 
   ipc.handle(
     'mobile:getRuntimePairingUrl',
-    async (_event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) => {
+    async (
+      _event,
+      args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach; relay?: boolean }
+    ) => {
       const offer = await requestRuntimePairingOffer(
         rpcServer,
         {
-          address: args?.address,
+          // A Relay link works without a picked address, so main chooses the direct one itself.
+          address: args?.relay ? undefined : args?.address,
           rotate: args?.rotate,
-          reach: args?.reach,
-          offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS
+          reach: args?.relay ? 'network' : args?.reach,
+          offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS,
+          relay: args?.relay
         },
         getDefaultRouteInterfaceNames
       )
@@ -142,7 +147,31 @@ export function registerMobileHandlers(
         // Preserve actionable widening failure guidance rather than generic unavailability.
         return offer.reason === 'network_exposure_failed'
           ? { available: false as const, reason: offer.reason, guidance: offer.guidance }
-          : { available: false as const }
+          : {
+              available: false as const,
+              ...(offer.relayFailure ? { relayFailure: offer.relayFailure } : {})
+            }
+      }
+      if (args?.relay) {
+        if (!offer.relay?.available) {
+          // An "any network" link must not silently be LAN-only, so drop the grant it would have used.
+          rpcServer.revokeRuntimeAccess(offer.deviceId)
+          return {
+            available: false as const,
+            ...(offer.relay ? { relayFailure: offer.relay.failure } : {})
+          }
+        }
+        return {
+          available: true as const,
+          pairingUrl: offer.relay.pairingUrl,
+          // The browser client cannot dial through Relay.
+          webClientUrl: null,
+          endpoint: offer.endpoint,
+          deviceId: offer.deviceId,
+          // The invite is spent or dead before the grant's own offer window ends.
+          expiresAt: offer.relay.inviteExpiresAt,
+          viaRelay: true as const
+        }
       }
 
       return {
