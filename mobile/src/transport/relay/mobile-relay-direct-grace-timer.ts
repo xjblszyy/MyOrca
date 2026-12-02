@@ -138,6 +138,10 @@ export class MobileRelayDirectGraceTimer {
     }
     const wasImmediate = this.directHeadStart === false
     this.directHeadStart = directHere
+    if (directHere && wasImmediate) {
+      // Moving onto a network where direct last worked earns it a fresh head start, so the relay backoff race stands down.
+      this.headStartSpent = false
+    }
     if (this.timer && wasImmediate !== !directHere) {
       this.clear()
       this.arm()
