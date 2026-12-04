@@ -1,0 +1,137 @@
+name: MyOrca release builds
+
+# Fork-only: the upstream release workflows need signing secrets this repository does not have.
+on:
+  push:
+    tags:
+      - 'myorca-build-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: myorca-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the prerelease the build jobs upload into
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "MyOrca $TAG" \
+              --notes "Unsigned builds from $GITHUB_SHA. Linux arm64 is the server-only tarball (no desktop needed); Windows is the x64 desktop installer."
+
+  linux-arm64-server:
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      TARGET: linux-arm64-glibc
+      ARCHIVE: out/orca-server/orca-server-linux-arm64.tar.gz
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+      - uses: ./.github/actions/build-mobile-web-bundle
+      - name: Build this runner's template slot
+        run: pnpm build:orcad-template --targets "$TARGET"
+      - name: Pack the tarball
+        run: |
+          pnpm build:packages
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" node config/scripts/orcad-distribution/server-artifact/pack-orcad-server-artifact.mjs --template out/orcad-template --target "$TARGET" --out-dir out/orca-server
+          ls -l out/orca-server
+      - name: Start and pair on the runner
+        run: node config/scripts/orcad-distribution/server-artifact/smoke-orcad-server-artifact.mjs --archive "$ARCHIVE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-server-linux-arm64
+          path: |
+            ${{ env.ARCHIVE }}
+            ${{ env.ARCHIVE }}.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+
+  windows-x64-desktop:
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # pnpm must be on PATH before setup-node so setup-node can locate the store.
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build app
+        shell: bash
+        run: pnpm build:release
+      # A local-build version keeps this unsigned installer off the official update feed's version line.
+      - name: Package the installer without publishing
+        shell: bash
+        run: |
+          commit="$(git rev-parse --short=12 HEAD)"
+          version="$(node -p "require('./package.json').version")-local.$(date +%s)000.$commit"
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          ORCA_BUILD_COMMIT="$commit" ORCA_LOCAL_BUILD_VERSION="$version" ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 \
+            pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          ls -l dist
+          mv dist/orca-windows-setup.exe dist/MyOrca-windows-x64-setup.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: myorca-windows-x64
+          path: dist/MyOrca-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Upload to the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/MyOrca-windows-x64-setup.exe --repo "$GITHUB_REPOSITORY" --clobber
