@@ -30,7 +30,7 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
               --title "MyOrca $TAG" \
-              --notes "Unsigned builds from $GITHUB_SHA. Linux arm64 is the server-only tarball (no desktop needed); Windows is the x64 desktop installer."
+              --notes "Unsigned builds from $GITHUB_SHA. Linux arm64 is the server-only tarball (no desktop needed); Windows is the x64 desktop installer; macOS is the Apple silicon desktop app."
 
   linux-arm64-server:
     needs: release
@@ -135,3 +135,74 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release upload "$TAG" dist/MyOrca-windows-x64-setup.exe --repo "$GITHUB_REPOSITORY" --clobber
+
+  macos-arm64-desktop:
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build app
+        run: pnpm build:release
+      - name: Package the app without publishing
+        run: |
+          commit="$(git rev-parse --short=12 HEAD)"
+          version="$(node -p "require('./package.json').version")-local.$(date +%s)000.$commit"
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          ORCA_BUILD_COMMIT="$commit" ORCA_LOCAL_BUILD_VERSION="$version" \
+            pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --arm64 --dir --publish never
+      # CFBundleName stays Orca: Electron finds its helper apps by that name.
+      - name: Rename to MyOrca, sign ad hoc and build the disk image
+        run: |
+          mv dist/mac-arm64/Orca.app dist/mac-arm64/MyOrca.app
+          plist=dist/mac-arm64/MyOrca.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MyOrca" "$plist" ||
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string MyOrca" "$plist"
+          codesign --force --deep --sign - --entitlements resources/build/entitlements.mac.plist dist/mac-arm64/MyOrca.app
+          codesign --verify --deep --strict dist/mac-arm64/MyOrca.app
+          mkdir dist/dmg-stage
+          cp -R dist/mac-arm64/MyOrca.app dist/dmg-stage/
+          ln -s /Applications dist/dmg-stage/Applications
+          hdiutil create -volname MyOrca -srcfolder dist/dmg-stage -ov -format UDZO dist/MyOrca-macos-arm64.dmg
+          hdiutil verify dist/MyOrca-macos-arm64.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: myorca-macos-arm64
+          path: dist/MyOrca-macos-arm64.dmg
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Upload to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/MyOrca-macos-arm64.dmg --repo "$GITHUB_REPOSITORY" --clobber

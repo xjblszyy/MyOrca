@@ -223,7 +223,15 @@ export function registerMobileHandlers(
     if (!registry) {
       return { revoked: false }
     }
-    return { revoked: await rpcServer.revokeMobileDevice(args.deviceId) }
+    const revoked = await rpcServer.revokeMobileDevice(args.deviceId)
+    if (
+      !revoked &&
+      registry.isReadable() &&
+      !registry.listDevices({ fresh: true }).some((device) => device.deviceId === args.deviceId)
+    ) {
+      return { revoked: false, alreadyRevoked: true }
+    }
+    return { revoked }
   })
 
   ipc.handle('mobile:revokeRuntimeAccess', (_event, args: { deviceId: string }) => {
@@ -231,7 +239,15 @@ export function registerMobileHandlers(
     if (!registry) {
       return { revoked: false }
     }
-    return { revoked: rpcServer.revokeRuntimeAccess(args.deviceId) }
+    const revoked = rpcServer.revokeRuntimeAccess(args.deviceId)
+    if (
+      !revoked &&
+      registry.isReadable() &&
+      !registry.listDevices({ fresh: true }).some((device) => device.deviceId === args.deviceId)
+    ) {
+      return { revoked: false, alreadyRevoked: true }
+    }
+    return { revoked }
   })
 
   ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {

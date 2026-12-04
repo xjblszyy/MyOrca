@@ -183,8 +183,11 @@ export async function registerRuntimeEnvironmentHandlers(
   })
   registerRuntimeEnvironmentPortForwardHandlers({ getUserDataPath, store })
   registerRuntimeEnvironmentFolderSyncHandlers()
-  registerRuntimeEnvironmentPassiveHandlers(getUserDataPath, (environment, method, response) =>
-    recordHostRepoCatalogAnswer(store, environment, method, response)
+  registerRuntimeEnvironmentPassiveHandlers(
+    getUserDataPath,
+    (environment, method, response) =>
+      recordHostRepoCatalogAnswer(store, environment, method, response),
+    store
   )
   setManagedOrcadPairingRepairedListener(invalidateRuntimeEnvironmentTransport)
   await configureRuntimeEnvironmentRelayRoutes({

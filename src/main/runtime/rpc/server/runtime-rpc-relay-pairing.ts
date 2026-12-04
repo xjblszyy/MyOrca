@@ -129,9 +129,9 @@ export class RuntimeRpcRelayPairing extends RuntimeRpcPairing {
         }
       }
     }
-    const device = this.deviceRegistry?.getDevice(deviceId)
+    const deviceToken = this.deviceRegistry?.getSessionToken(deviceId)
     const publicKeyB64 = this.getE2EEPublicKey()
-    if (!device?.token || !publicKeyB64) {
+    if (!deviceToken || !publicKeyB64) {
       return {
         kind: 'failed',
         failure: {
@@ -143,7 +143,7 @@ export class RuntimeRpcRelayPairing extends RuntimeRpcPairing {
     }
     let relayPairing: Awaited<ReturnType<MobileRelayPairingProvider['createPairingRelay']>>
     try {
-      relayPairing = await relayProvider.createPairingRelay(device.deviceId)
+      relayPairing = await relayProvider.createPairingRelay(deviceId)
     } catch (error) {
       // Provider errors may contain credentials/metadata; log validated codes only.
       const failure = mobileRelayMintFailureFromUnknown({
@@ -155,26 +155,25 @@ export class RuntimeRpcRelayPairing extends RuntimeRpcPairing {
       console.warn(`[runtime] Failed to create Relay pairing invite: ${failure.code}`)
       return { kind: 'failed', failure }
     }
-    const currentDevice = this.deviceRegistry?.getDevice(device.deviceId)
     if (
       !isCurrent() ||
       relayProvider !== this.mobileRelayPairingProvider ||
-      currentDevice?.token !== device.token
+      !this.deviceRegistry?.matchesDeviceToken(deviceId, deviceToken)
     ) {
-      this.queueOrRetainRelayDeviceRevoke(device.deviceId, relayPairing.binding)
+      this.queueOrRetainRelayDeviceRevoke(deviceId, relayPairing.binding)
       return { kind: 'superseded' }
     }
     try {
-      if (!this.setDeviceRelayBinding(device.deviceId, relayPairing.binding)) {
-        this.queueOrRetainRelayDeviceRevoke(device.deviceId, relayPairing.binding)
+      if (!this.setDeviceRelayBinding(deviceId, relayPairing.binding)) {
+        this.queueOrRetainRelayDeviceRevoke(deviceId, relayPairing.binding)
         return { kind: 'failed', failure: RELAY_BINDING_FAILURE }
       }
     } catch (error) {
       console.warn('[runtime] Failed to persist Relay pairing binding:', error)
-      this.queueOrRetainRelayDeviceRevoke(device.deviceId, relayPairing.binding)
+      this.queueOrRetainRelayDeviceRevoke(deviceId, relayPairing.binding)
       return { kind: 'failed', failure: RELAY_BINDING_FAILURE }
     }
-    return { kind: 'minted', relay: relayPairing.relay, deviceToken: device.token, publicKeyB64 }
+    return { kind: 'minted', relay: relayPairing.relay, deviceToken, publicKeyB64 }
   }
 
   // The registry keeps an expired offer that holds a Relay binding until its invite is queued for revoke.

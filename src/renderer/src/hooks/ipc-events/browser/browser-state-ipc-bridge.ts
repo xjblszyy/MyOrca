@@ -1,3 +1,4 @@
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import {
   acceptBrowserGuestMetadata,
   clearBrowserGuestMetadata
@@ -31,6 +32,10 @@ import {
   setBrowserAgentPageActive,
   showBrowserAgentCursor
 } from '@/components/browser-pane/agent-cursor/browser-agent-activity-state'
+import {
+  clearAllBrowserPasskeyRequests,
+  setBrowserPasskeyRequest
+} from '@/components/browser-pane/assemble-chrome/feedback/browser-passkey-request-state'
 
 /** Client-hosted webview events originate in this desktop even for remote workspaces; runtime-active guards would incorrectly drop them. */
 function isClientHostedBrowserPage(browserPageId: string): boolean {
@@ -104,6 +109,16 @@ export function registerBrowserStateIpcBridge(
   if (unsubscribeCertificateFailure) {
     unsubs.push(unsubscribeCertificateFailure)
   }
+  // Why no runtime guard: only guests in this process report, including client-hosted remote tabs.
+  const unsubscribePasskeyRequest = window.api.browser.onPasskeyRequestChanged?.(
+    ({ browserPageId, request }) => setBrowserPasskeyRequest(browserPageId, request)
+  )
+  if (unsubscribePasskeyRequest) {
+    unsubs.push(() => {
+      unsubscribePasskeyRequest()
+      clearAllBrowserPasskeyRequests()
+    })
+  }
   unsubs.push(listenForBrowserLoadStalls())
   // Why no runtime guard: only guests in this process report, and streamed pages have none here.
   const unsubscribeAudioState = window.api.browser.onAudioStateChanged?.(
@@ -111,9 +126,19 @@ export function registerBrowserStateIpcBridge(
       const store = useAppStore.getState()
       store.setBrowserPageAudible(browserPageId, audible)
       // Why: main reports each newly registered guest, and a new guest (eviction, crash) starts unmuted.
-      const tabId = findPage(store.browserPagesByWorkspace, browserPageId)?.workspaceId
+      const page = findPage(store.browserPagesByWorkspace, browserPageId)
+      const tabId = page?.workspaceId
       if (tabId && store.browserAudioMutedTabIds[tabId]) {
-        void window.api.browser.setPageAudioMuted({ browserPageId, muted: true })
+        void window.api.browser.setPageAudioMuted(
+          ORCA_LAYOUT_OWNER_IS_MAIN
+            ? {
+                browserPageId,
+                muted: true,
+                browserTabId: tabId,
+                worktreeId: page.worktreeId
+              }
+            : { browserPageId, muted: true }
+        )
       }
     }
   )

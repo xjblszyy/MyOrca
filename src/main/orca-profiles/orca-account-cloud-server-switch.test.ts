@@ -28,6 +28,8 @@ const {
 
 let userDataPath = ''
 
+import type * as ProfileCloudClient from './cloud-auth/profile-cloud-client'
+
 vi.mock('electron', () => ({
   app: { getPath: () => userDataPath },
   safeStorage: safeStorageMock
@@ -37,7 +39,8 @@ vi.mock('./cloud-auth/profile-cloud-pkce', () => ({
   beginOrcaCloudPkceFlow: beginOrcaCloudPkceFlowMock
 }))
 
-vi.mock('./cloud-auth/profile-cloud-client', () => ({
+vi.mock('./cloud-auth/profile-cloud-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof ProfileCloudClient>()),
   createOrcaCloudProfile: createOrcaCloudProfileMock,
   exchangeOrcaCloudAuthCode: exchangeOrcaCloudAuthCodeMock,
   revokeOrcaCloudSession: revokeOrcaCloudSessionMock,

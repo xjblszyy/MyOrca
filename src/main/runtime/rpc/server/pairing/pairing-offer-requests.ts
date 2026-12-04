@@ -1,6 +1,7 @@
 /** Pairing offers requested by this host's owner: the desktop's Settings and `orca pair` mint the same offers. */
 import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
-import type { MobileRelayMintFailure } from '../../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
+import type { PairingAdminRpcContext } from '../../core'
+import type { DesktopPairingNotification } from '../../../../../shared/remote-runtime/pairing/desktop-pairing-notification'
 import type {
   PairingCreateOfferParams,
   PairingCreateOfferResult
@@ -25,6 +26,7 @@ import {
   type RuntimeRelayPairing,
   type RuntimeRelayPairingOffer
 } from '../runtime-rpc-pairing-types'
+import { ownerRelayGuidance, ownerRuntimeRelay } from './owner-relay-guidance'
 import { getWindowsDefaultRouteInterfaceNames } from './network/windows-default-route-interfaces'
 
 export type PairingOfferServer = Pick<
@@ -216,41 +218,6 @@ export async function requestRuntimePairingOffer(
   return server.createPairingOffer({ ...offerArgs, scope: 'runtime' })
 }
 
-// The terminal has no Relay notice: name the fix, and never suggest LAN to a loopback-only host.
-function ownerRelayGuidance(
-  failure: MobileRelayMintFailure | undefined,
-  loopbackPinned: boolean
-): string | null {
-  if (!failure) {
-    return null
-  }
-  if (failure.code === 'relay_signed_out') {
-    return 'Orca Relay needs this host signed in to Orca. Run `orca auth login` here, then retry.'
-  }
-  if (failure.code === 'relay_not_entitled') {
-    return 'Orca Relay isn’t included with the Orca account this host is signed in to.'
-  }
-  if (failure.stage === 'provider_missing') {
-    return 'Orca Relay isn’t running on this host yet. Retry in a moment; `orca auth status` shows whether this host is signed in.'
-  }
-  return loopbackPinned ? 'Orca Relay could not create a pairing invite. Retry.' : null
-}
-
-function ownerRuntimeRelay(
-  relay: RuntimeRelayPairing,
-  loopbackPinned: boolean
-): NonNullable<Extract<PairingCreateOfferResult, { available: true }>['relay']> {
-  if (relay.available) {
-    return { available: true, pairingUrl: relay.pairingUrl, inviteExpiresAt: relay.inviteExpiresAt }
-  }
-  return {
-    available: false,
-    guidance:
-      ownerRelayGuidance(relay.failure, loopbackPinned) ??
-      'Orca Relay could not create an access link. Retry.'
-  }
-}
-
 export async function createOwnerPairingOffer(
   server: PairingOfferServer,
   params: PairingCreateOfferParams,
@@ -316,5 +283,33 @@ export async function createOwnerPairingOffer(
     connectionMode: null,
     qr: null,
     ...(offer.relay ? { relay: ownerRuntimeRelay(offer.relay, isLoopbackPinned(server)) } : {})
+  }
+}
+
+export function createOwnerPairingAdminContext(args: {
+  server: PairingOfferServer
+  listDevices: PairingAdminRpcContext['listDevices']
+  revokeDevice: PairingAdminRpcContext['revokeDevice']
+  setOriginClientInstance: (deviceId: string, clientInstanceId: string) => void
+  onOfferCreated: (notification: DesktopPairingNotification) => void
+}): PairingAdminRpcContext {
+  return {
+    listDevices: args.listDevices,
+    revokeDevice: args.revokeDevice,
+    create: async (params, createdByDeviceId, createdByClientInstanceId) => {
+      const offer = await createOwnerPairingOffer(args.server, params, undefined, createdByDeviceId)
+      if (offer.available) {
+        if (createdByClientInstanceId) {
+          args.setOriginClientInstance(offer.deviceId, createdByClientInstanceId)
+        }
+        args.onOfferCreated({
+          kind: 'cli-offer-created',
+          deviceId: offer.deviceId,
+          scope: offer.scope,
+          createdAt: Date.now()
+        })
+      }
+      return offer
+    }
   }
 }
