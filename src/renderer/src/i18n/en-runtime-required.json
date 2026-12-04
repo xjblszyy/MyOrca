@@ -891,6 +891,18 @@
           "permissionsRequired_one": "{{value0}} permission required before agents can operate app windows.",
           "permissionsRequired_other": "{{value0}} permissions required before agents can operate app windows."
         },
+        "folderSync": {
+          "applyDeletions_one": "Delete {{count}} File",
+          "applyDeletions_other": "Delete {{count}} Files",
+          "conflicts_one": "{{count}} conflict copy",
+          "conflicts_other": "{{count}} conflict copies",
+          "deletionsHeld_one": "{{count}} deletion is waiting for you",
+          "deletionsHeld_other": "{{count}} deletions are waiting for you",
+          "syncing_one": "Syncing {{count}} file…",
+          "syncing_other": "Syncing {{count}} files…",
+          "upToDate_one": "Up to date · {{count}} file",
+          "upToDate_other": "Up to date · {{count}} files"
+        },
         "repository": {
           "search": {
             "keepForkUpToDate": "Keep Fork Up to Date"

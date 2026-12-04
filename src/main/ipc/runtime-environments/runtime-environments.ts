@@ -36,6 +36,7 @@ import {
   onRuntimeEnvironmentTransportGenerationRetired
 } from './connections/runtime-environment-transport-generation'
 import { resetSharedControlSupport } from './connections/runtime-environment-shared-control-support'
+import { registerRuntimeEnvironmentFolderSyncHandlers } from './folder-sync/runtime-environment-folder-sync-handlers'
 import { RUNTIME_ENVIRONMENT_HANDLER_CHANNELS } from './runtime-environment-handler-channels'
 import { registerLazyRuntimeEnvironmentHandlers } from './lazy-runtime-environment-handlers'
 import { reconcileOrphanedRuntimeSessions } from './catalog/runtime-environment-session-reconcile'
@@ -181,6 +182,7 @@ export async function registerRuntimeEnvironmentHandlers(
     invalidateTransport: invalidateRuntimeEnvironmentTransport
   })
   registerRuntimeEnvironmentPortForwardHandlers({ getUserDataPath, store })
+  registerRuntimeEnvironmentFolderSyncHandlers()
   registerRuntimeEnvironmentPassiveHandlers(getUserDataPath, (environment, method, response) =>
     recordHostRepoCatalogAnswer(store, environment, method, response)
   )

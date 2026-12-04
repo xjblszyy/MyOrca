@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/agent-status/renderer-status-publication'
 import type { ManagedOrcadPreloadApi } from './managed-orcad-api'
 import type { RuntimePortForwardsPreloadApi } from './runtime-port-forwards-api'
+import type { RuntimeFolderSyncPreloadApi } from './runtime-folder-sync-api'
 import type { WslHostsPreloadApi } from '../wsl/wsl-hosts-api'
 import type { RuntimeHostStatusSnapshot } from '../../../shared/remote-runtime/host-status/runtime-host-status'
 import type {
@@ -191,6 +192,8 @@ export type RuntimeApi = {
     managedOrcad?: ManagedOrcadPreloadApi
     // Only desktop clients listen on their own loopback for a server's ports.
     portForwards?: RuntimePortForwardsPreloadApi
+    /** Desktop-only: the folders here are this computer's own. */
+    folderSync?: RuntimeFolderSyncPreloadApi
     // Only Windows desktops (or e2e fakes) host WSL distros.
     wslHosts?: WslHostsPreloadApi
   }
