@@ -13,6 +13,7 @@ import {
 } from '../../shared/folder-sync/folder-sync-path-rules'
 import { getRuntimeEnvironmentRegistryRoot } from '../ipc/runtime-environments/catalog/runtime-environment-registry-root'
 import { callRuntimeEnvironment } from '../ipc/runtime-environments/requests/runtime-environment-transport-routing'
+import { SyncTransferChunkSize } from './sync-transfer-chunk-size'
 
 const CALL_TIMEOUT_MS = 30_000
 const DIR_PAGE_ENTRIES = 2_000
@@ -83,6 +84,7 @@ function parentOf(relativePath: string): string {
 /** The remote half of a pair: a folder project on a paired Orca, addressed by relative paths. */
 export class RemoteSyncFolder {
   private readonly worktree: string
+  private readonly chunk = new SyncTransferChunkSize(FILE_BYTES_WRITE_CHUNK_BYTES)
 
   constructor(
     readonly environmentId: string,
@@ -205,10 +207,9 @@ export class RemoteSyncFolder {
     try {
       let offset = 0
       for (;;) {
-        const chunk = await this.call(
-          'files.readChunk',
-          { relativePath, offset, length: FILE_BYTES_WRITE_CHUNK_BYTES },
-          signal
+        const length = this.chunk.bytes
+        const chunk = await this.chunk.timed(() =>
+          this.call('files.readChunk', { relativePath, offset, length }, signal)
         )
         if (!isRecord(chunk) || typeof chunk.contentBase64 !== 'string') {
           throw new Error('The paired Orca returned an unreadable file chunk.')
@@ -249,23 +250,26 @@ export class RemoteSyncFolder {
       const buffer = Buffer.allocUnsafe(FILE_BYTES_WRITE_CHUNK_BYTES)
       let offset = 0
       for (;;) {
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
+        const length = this.chunk.bytes
+        const { bytesRead } = await handle.read(buffer, 0, length, offset)
         if (bytesRead === 0 && offset > 0) {
           break
         }
         const slice = buffer.subarray(0, bytesRead)
         hash.update(slice)
-        await this.call(
-          'files.writeBase64Chunk',
-          {
-            relativePath: tempRelativePath,
-            contentBase64: slice.toString('base64'),
-            append: offset > 0
-          },
-          signal
+        await this.chunk.timed(() =>
+          this.call(
+            'files.writeBase64Chunk',
+            {
+              relativePath: tempRelativePath,
+              contentBase64: slice.toString('base64'),
+              append: offset > 0
+            },
+            signal
+          )
         )
         offset += bytesRead
-        if (bytesRead < buffer.length) {
+        if (bytesRead < length) {
           break
         }
       }
