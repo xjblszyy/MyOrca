@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import type { RuntimeTransportMetadata } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { RpcDispatcher } from '../dispatcher'
+import type { RpcDispatcher } from '../dispatcher'
+import { AuditTrail } from '../../audit/audit-trail'
+import { AuditedRpcDispatcher } from '../../audit/audited-rpc-dispatcher'
 import {
   DEFAULT_LAZY_RPC_METHOD_GROUPS,
   EAGER_RPC_METHODS
@@ -60,6 +62,7 @@ import type { WebSocketSourceGuard } from '../transports/websocket/source-admiss
 export class RuntimeRpcState {
   protected readonly runtime: OrcaRuntimeService
   protected readonly dispatcher: RpcDispatcher
+  protected readonly auditTrail: AuditTrail
   protected readonly streamingMethods: ReadonlySet<string>
   protected readonly userDataPath: string
   protected readonly pid: number
@@ -180,7 +183,14 @@ export class RuntimeRpcState {
     this.runtime = runtime
     const registeredMethods = methods ?? EAGER_RPC_METHODS
     const lazyGroups = methods ? [] : DEFAULT_LAZY_RPC_METHOD_GROUPS
-    this.dispatcher = new RpcDispatcher({ runtime, methods: registeredMethods, lazyGroups })
+    this.auditTrail = new AuditTrail(userDataPath, process.env)
+    this.dispatcher = new AuditedRpcDispatcher({
+      runtime,
+      methods: registeredMethods,
+      lazyGroups,
+      audit: this.auditTrail,
+      deviceName: (deviceId) => this.deviceRegistry?.getDevice(deviceId)?.name
+    })
     // By declaration, so every subscription, current or future, is classified the same way.
     this.streamingMethods = new Set([
       ...eraseRpcMethods(registeredMethods)

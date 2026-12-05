@@ -84,6 +84,7 @@ export class OrcaRuntimeRpcServer extends RuntimeRpcMobilePairing {
     // Direct sockets have closed; relay sockets may still close later, so close() also records who is attached.
     this.clientConnectionLog?.close()
     this.clientConnectionLog = null
+    await this.auditTrail.flush()
     const failedStop = stopResults.find((result) => result.status === 'rejected')
     if (failedStop?.status === 'rejected') {
       throw failedStop.reason

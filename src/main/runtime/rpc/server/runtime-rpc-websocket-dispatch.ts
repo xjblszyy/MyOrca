@@ -246,6 +246,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
         // Validated credentials preserve federation ownership without trusting request fields.
         authenticatedCallerFingerprint: principal.callerFingerprint,
         connectionId,
+        auditTransport: authenticatedSocket?.transport.transport,
         clientId: principal.clientId,
         pairedDeviceId: device.deviceId,
         pairedDeviceParentId: device.parentDeviceId,
