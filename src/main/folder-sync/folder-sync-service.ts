@@ -9,7 +9,7 @@ import type {
 } from '../../shared/folder-sync/folder-sync-pair'
 import { FolderSyncSession } from './folder-sync-session'
 import { FolderSyncStore } from './folder-sync-store'
-import { createRemoteSyncFolder } from './remote-sync-folder'
+import { createRemoteSyncFolder, readDefaultRemoteSyncParent } from './remote-sync-folder'
 
 export type FolderSyncServiceOptions = {
   directory: string
@@ -76,7 +76,11 @@ export class FolderSyncService {
         )
       }
     }
-    const remotePath = await createRemoteSyncFolder(request.environmentId, request.remoteName)
+    const remotePath = await createRemoteSyncFolder(
+      request.environmentId,
+      request.remoteName,
+      request.remoteParentPath?.trim()
+    )
     const pair: FolderSyncPair = {
       id: randomUUID(),
       environmentId: request.environmentId,
@@ -90,6 +94,10 @@ export class FolderSyncService {
     const session = this.open(pair)
     session.start()
     return { ...pair, status: session.getStatus() }
+  }
+
+  defaultRemoteParent(environmentId: string): Promise<string> {
+    return readDefaultRemoteSyncParent(environmentId)
   }
 
   async setPaused(pairId: string, paused: boolean): Promise<void> {

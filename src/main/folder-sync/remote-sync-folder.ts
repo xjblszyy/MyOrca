@@ -58,14 +58,23 @@ export async function callSyncEnvironment(
   return response.result
 }
 
-/** Creates the folder project the pair syncs into and returns its absolute path on that Orca. */
-export async function createRemoteSyncFolder(environmentId: string, name: string): Promise<string> {
+/** Where the paired Orca creates projects when no folder is named. */
+export async function readDefaultRemoteSyncParent(environmentId: string): Promise<string> {
   const parent = await callSyncEnvironment(environmentId, 'repo.defaultCreateParent', {})
   if (!isRecord(parent) || typeof parent.parentPath !== 'string') {
     throw new Error('The paired Orca did not say where it creates projects.')
   }
+  return parent.parentPath
+}
+
+/** Creates the folder project the pair syncs into and returns its absolute path on that Orca. */
+export async function createRemoteSyncFolder(
+  environmentId: string,
+  name: string,
+  parentPath?: string
+): Promise<string> {
   const created = await callSyncEnvironment(environmentId, 'repo.create', {
-    parentPath: parent.parentPath,
+    parentPath: parentPath || (await readDefaultRemoteSyncParent(environmentId)),
     name,
     kind: 'folder'
   })

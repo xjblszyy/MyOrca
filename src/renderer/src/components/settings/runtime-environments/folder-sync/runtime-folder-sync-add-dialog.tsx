@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
 import {
@@ -19,12 +19,24 @@ export type RuntimeFolderSyncAddDialogProps = {
   busy: boolean
   error: string | null
   onPickFolder: () => Promise<string | null>
+  /** Where the chosen server creates projects by default; rejects while it is unreachable. */
+  onLoadDefaultParent: (environmentId: string) => Promise<string>
   onClose: () => void
-  onSubmit: (request: { environmentId: string; localPath: string; remoteName: string }) => void
+  onSubmit: (request: {
+    environmentId: string
+    localPath: string
+    remoteName: string
+    remoteParentPath?: string
+  }) => void
 }
 
 function folderName(folderPath: string): string {
   return folderPath.split(/[\\/]/).findLast((segment) => segment.length > 0) ?? ''
+}
+
+function joinRemotePath(parent: string, name: string): string {
+  const separator = parent.includes('\\') && !parent.includes('/') ? '\\' : '/'
+  return `${parent.replace(/[\\/]+$/, '')}${separator}${name}`
 }
 
 export function RuntimeFolderSyncAddDialog(
@@ -34,7 +46,26 @@ export function RuntimeFolderSyncAddDialog(
   const [environmentId, setEnvironmentId] = useState(props.servers[0]?.id ?? '')
   const [localPath, setLocalPath] = useState('')
   const [remoteName, setRemoteName] = useState('')
+  const [nameEdited, setNameEdited] = useState(false)
+  const [remoteParent, setRemoteParent] = useState('')
+  const [parentEdited, setParentEdited] = useState(false)
   const ready = environmentId !== '' && localPath !== '' && remoteName.trim() !== ''
+  const { onLoadDefaultParent } = props
+
+  useEffect(() => {
+    if (!environmentId || parentEdited) {
+      return undefined
+    }
+    let current = true
+    // An unreachable server leaves the field empty; creating then uses its default.
+    onLoadDefaultParent(environmentId).then(
+      (parent) => (current ? setRemoteParent(parent) : undefined),
+      () => (current ? setRemoteParent('') : undefined)
+    )
+    return () => {
+      current = false
+    }
+  }, [environmentId, parentEdited, onLoadDefaultParent])
 
   return (
     <Dialog open={props.open} onOpenChange={(open) => (open ? undefined : props.onClose())}>
@@ -65,7 +96,9 @@ export function RuntimeFolderSyncAddDialog(
                   void props.onPickFolder().then((picked) => {
                     if (picked) {
                       setLocalPath(picked)
-                      setRemoteName((current) => current || folderName(picked))
+                      if (!nameEdited) {
+                        setRemoteName(folderName(picked))
+                      }
                     }
                   })
                 }
@@ -98,8 +131,32 @@ export function RuntimeFolderSyncAddDialog(
             <Input
               id="folder-sync-remote-name"
               value={remoteName}
-              onChange={(event) => setRemoteName(event.target.value)}
+              onChange={(event) => {
+                setNameEdited(true)
+                setRemoteName(event.target.value)
+              }}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="folder-sync-remote-parent">
+              {t('auto.components.settings.folderSync.remoteParent', 'Location on the server')}
+            </Label>
+            <Input
+              id="folder-sync-remote-parent"
+              value={remoteParent}
+              spellCheck={false}
+              onChange={(event) => {
+                setParentEdited(true)
+                setRemoteParent(event.target.value)
+              }}
+            />
+            {remoteParent.trim() && remoteName.trim() ? (
+              <p className="break-all text-xs text-muted-foreground">
+                {t('auto.components.settings.folderSync.remoteTarget', 'Syncs into {{path}}', {
+                  path: joinRemotePath(remoteParent.trim(), remoteName.trim())
+                })}
+              </p>
+            ) : null}
           </div>
           {props.error ? (
             <p role="alert" className="text-xs text-destructive">
@@ -116,7 +173,12 @@ export function RuntimeFolderSyncAddDialog(
             size="sm"
             disabled={!ready || props.busy}
             onClick={() =>
-              props.onSubmit({ environmentId, localPath, remoteName: remoteName.trim() })
+              props.onSubmit({
+                environmentId,
+                localPath,
+                remoteName: remoteName.trim(),
+                ...(remoteParent.trim() ? { remoteParentPath: remoteParent.trim() } : {})
+              })
             }
           >
             {t('auto.components.settings.folderSync.start', 'Start Syncing')}

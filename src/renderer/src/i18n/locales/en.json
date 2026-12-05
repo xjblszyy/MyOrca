@@ -15766,6 +15766,8 @@
           "choose": "Choose…",
           "server": "Server",
           "remoteName": "Project name on the server",
+          "remoteParent": "Location on the server",
+          "remoteTarget": "Syncs into {{path}}",
           "cancel": "Cancel",
           "start": "Start Syncing",
           "paused": "Paused",

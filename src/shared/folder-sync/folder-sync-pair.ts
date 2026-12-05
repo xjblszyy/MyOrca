@@ -50,6 +50,8 @@ export type FolderSyncCreateRequest = {
   localPath: string
   /** Name of the folder project to create on the paired Orca. */
   remoteName: string
+  /** Absolute folder on the paired Orca to create it in; absent uses that Orca's default. */
+  remoteParentPath?: string
 }
 
 export const FOLDER_SYNC_STATUS_CHANNEL = 'folderSync:statusChanged'

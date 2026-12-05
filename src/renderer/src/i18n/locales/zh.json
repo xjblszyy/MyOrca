@@ -14495,6 +14495,8 @@
           "choose": "选择…",
           "server": "服务器",
           "remoteName": "服务器上的项目名称",
+          "remoteParent": "服务器上的位置",
+          "remoteTarget": "将同步到 {{path}}",
           "cancel": "取消",
           "start": "开始同步",
           "paused": "已暂停",

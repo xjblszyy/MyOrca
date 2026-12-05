@@ -29,6 +29,12 @@ export function RuntimeFolderSyncSection(props: {
     )
   }, [api, reload])
 
+  const loadDefaultParent = useCallback(
+    (environmentId: string) =>
+      api ? api.defaultRemoteParent({ environmentId }) : Promise.reject(new Error('unavailable')),
+    [api]
+  )
+
   const serverNames = useMemo(
     () => new Map(props.servers.map((server) => [server.id, server.name])),
     [props.servers]
@@ -60,6 +66,7 @@ export function RuntimeFolderSyncSection(props: {
           busy={busy}
           error={error}
           onPickFolder={() => window.api.repos.pickDirectory()}
+          onLoadDefaultParent={loadDefaultParent}
           onClose={() => setAdding(false)}
           onSubmit={(request) => {
             setBusy(true)

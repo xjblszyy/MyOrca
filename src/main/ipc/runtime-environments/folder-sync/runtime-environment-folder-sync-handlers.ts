@@ -17,13 +17,15 @@ const Create = lazyZodSchema(() =>
   z.object({
     environmentId: z.string().trim().min(1).max(256),
     localPath: z.string().min(1).max(4096),
-    remoteName: z.string().trim().min(1).max(128)
+    remoteName: z.string().trim().min(1).max(128),
+    remoteParentPath: z.string().trim().max(4096).optional()
   })
 )
 
 const CHANNELS = [
   'folderSync:list',
   'folderSync:create',
+  'folderSync:defaultRemoteParent',
   'folderSync:setPaused',
   'folderSync:remove',
   'folderSync:approveDeletions',
@@ -71,6 +73,11 @@ export function registerRuntimeEnvironmentFolderSyncHandlers(): void {
   }
   ipcMain.handle('folderSync:list', () => sync.list())
   ipcMain.handle('folderSync:create', (_event, input: unknown) => sync.create(Create.parse(input)))
+  ipcMain.handle('folderSync:defaultRemoteParent', (_event, input: unknown) =>
+    sync.defaultRemoteParent(
+      z.object({ environmentId: z.string().trim().min(1).max(256) }).parse(input).environmentId
+    )
+  )
   ipcMain.handle('folderSync:setPaused', (_event, input: unknown) => {
     const args = PairId.extend({ paused: z.boolean() }).parse(input)
     return sync.setPaused(args.pairId, args.paused)
