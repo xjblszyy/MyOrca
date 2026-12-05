@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { open } from 'node:fs/promises'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import {
   FILE_BYTES_WRITE_CHUNK_BYTES,
   FILE_REPLACE_WITH_UPLOAD_METHOD
@@ -102,6 +103,20 @@ export class RemoteSyncFolder {
       this.environmentId,
       method,
       { worktree: this.worktree, ...params },
+      signal
+    )
+  }
+
+  /** A call that changes the folder: the server refuses one that does not name the host it expects. */
+  private mutate(
+    method: string,
+    params: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<unknown> {
+    // The pair's folder is created on the paired Orca's own disk.
+    return this.call(
+      method,
+      { ...params, expectedExecutionHostId: LOCAL_EXECUTION_HOST_ID },
       signal
     )
   }
@@ -258,7 +273,7 @@ export class RemoteSyncFolder {
         const slice = buffer.subarray(0, bytesRead)
         hash.update(slice)
         await this.chunk.timed(() =>
-          this.call(
+          this.mutate(
             'files.writeBase64Chunk',
             {
               relativePath: tempRelativePath,
@@ -275,7 +290,7 @@ export class RemoteSyncFolder {
       }
       const sha256 = hash.digest('hex')
       const result = parseFileWriteResult(
-        await this.call(
+        await this.mutate(
           FILE_REPLACE_WITH_UPLOAD_METHOD,
           {
             tempRelativePath,
@@ -289,7 +304,7 @@ export class RemoteSyncFolder {
       return result.ok ? sha256 : null
     } catch (error) {
       // The host removes the temp file once it swaps; a failed upload leaves it there.
-      await this.call('files.delete', { relativePath: tempRelativePath, recursive: false }).catch(
+      await this.mutate('files.delete', { relativePath: tempRelativePath, recursive: false }).catch(
         () => undefined
       )
       throw error
@@ -300,7 +315,7 @@ export class RemoteSyncFolder {
 
   async delete(relativePath: string, signal: AbortSignal): Promise<void> {
     // Emptied folders stay: the host removes a folder only recursively, unsynced contents included.
-    await this.call('files.delete', { relativePath, recursive: false }, signal)
+    await this.mutate('files.delete', { relativePath, recursive: false }, signal)
   }
 
   get worktreeSelector(): string {
