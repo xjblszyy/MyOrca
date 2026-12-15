@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="docs/readme/README.zh-CN.md">中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.ko.md">한국어</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.fr.md">Français</a> · <a href="docs/readme/README.pt.md">Português</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.ru.md">Русский</a></sub>
+  <sub><a href="docs/readme/README.zh-CN.md">中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.ko.md">한국어</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.fr.md">Français</a> · <a href="docs/readme/README.pt.md">Português</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.ru.md">Русский</a> · <a href="docs/readme/README.uk.md">Українська</a></sub>
 </p>
 
 <h2 align="center">Bots inside your agent IDE.</h2>
@@ -26,6 +26,33 @@
 <p align="center">
   <img src="docs/assets/readme-hero.jpg" alt="Orca desktop app with a coordinator agent running worker agents in parallel workspaces, and the Orca mobile app in the corner" width="960" />
 </p>
+
+## MyOrca 新增功能
+
+这是 [stablyai/orca](https://github.com/stablyai/orca) 的分支，跟随上游正式版（当前 v1.4.310），并在客户端上增加了下面这些功能。Windows 和 macOS 安装包在本仓库的 [Releases](https://github.com/xjblszyy/MyOrca/releases) 页面下载。
+
+### 同步文件夹
+
+让这台电脑上的文件夹与远程 Orca 服务器上的副本保持同步，服务器上的代理可以直接处理它。入口在 **设置 → Remote Orca Servers → 同步文件夹**。
+
+- **双向同步**：本机的改动上传到服务器，服务器上的改动下载到本机。
+- **自定义服务器路径**：服务器上的项目名称默认取本机文件夹名（本机 `/root/aaa/bbb` 对应远端 `bbb`），所在位置可以自己填。
+- **删除有保护**：本机被同步删除的文件进回收站；一次删除很多文件时先等你确认。
+- **冲突不覆盖**：两边同时改了同一个文件时，保留一份冲突副本。
+- **不同步的内容**：Git 数据、依赖和构建产物。
+- **适应慢网络**：传输分块大小随链路速度调整。
+
+### 通过 Orca Relay 连接远程 Orca
+
+电脑和服务器不在同一个网络、又没有公网地址时，桌面端也能连上已配对的 Orca，不再只有手机能走中继。
+
+- **自动选路**：配对的地址能连通时直连，连不通时改走 Orca Relay，网络恢复后切回直连。
+- **状态可见**：服务器列表里会标出「通过 Orca Relay」，中继连不上时显示原因。
+- **生成任意网络链接**：在桌面端共享这台电脑时可以选「任意网络」，生成一条走中继的访问链接。
+
+### 自建中继服务器
+
+不想用官方中继时，可以在 **设置 → Mobile → Custom relay server** 里填自己的登录服务地址、Client ID 和中继地址。中继的部署方法见 [cloud/self-hosted](cloud/self-hosted/README.md)。
 
 ## Features
 
@@ -93,7 +120,7 @@ Pair a Remote Orca Server, work on any SSH host, or give a worktree its own clou
 
 Pair Orca with the mobile app to get pinged when an agent needs you, reply in chat, and keep work moving on any of your machines when you are away from your desk.
 
-[iOS App Store](https://apps.apple.com/us/app/orca-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Android APK](https://orca.dev/download/android) · [Docs →](https://orca.dev/docs/mobile)
+[iOS App Store](https://apps.apple.com/us/app/orca-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Android APK 0.0.78](https://github.com/stablyai/orca/releases/download/android-v0.0.78/app-release.apk) · [Docs →](https://orca.dev/docs/mobile)
 
 </td>
 <td width="50%">
@@ -301,7 +328,7 @@ yay -S stably-orca-bin
 Pair with your desktop app to monitor and steer your agents from your phone.
 
 - **iOS:** [Download on the App Store](https://apps.apple.com/us/app/orca-ide/id6766130217)
-- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Download APK](https://orca.dev/download/android) · [Install guide](https://orca.dev/docs/android-apk)
+- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Download APK 0.0.78](https://github.com/stablyai/orca/releases/download/android-v0.0.78/app-release.apk) · [Install guide](https://orca.dev/docs/android-apk)
 
 ---
 
@@ -309,9 +336,9 @@ Pair with your desktop app to monitor and steer your agents from your phone.
 
 - **Discord:** Join the community on **[Discord](https://discord.gg/fzjDKHxv8Q)**.
 - **Twitter / X:** Follow **[@orca_build](https://x.com/orca_build)** for updates and announcements.
-- **WeChat:** Scan to join Orca community WeChat Group 21.
+- **WeChat:** Scan to join Orca community WeChat Group 28.
 
-  <img src="docs/assets/wechat-qr.jpg" alt="WeChat QR code for Orca community Group 21" width="160" />
+  <img src="docs/assets/wechat-qr.png" alt="WeChat QR code for Orca community Group 28" width="160" />
 
 - **Feedback &amp; Ideas:** We ship fast. Missing something? [Request a new feature](https://github.com/stablyai/orca/issues).
 - **Privacy:** See the [privacy &amp; telemetry docs](https://orca.dev/docs/telemetry) for what anonymous usage data Orca collects and how to opt out.

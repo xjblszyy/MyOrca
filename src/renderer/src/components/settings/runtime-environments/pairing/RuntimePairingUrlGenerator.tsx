@@ -23,6 +23,7 @@ import {
 import { runtimeRelayShareFailureText } from './runtime-relay-share-failure-text'
 import { useRuntimePairingLinkExpiry } from './use-runtime-pairing-link-expiry'
 import { useRuntimePairingUrlCopy } from './use-runtime-pairing-url-copy'
+import { appStoreActions } from '@/store/actions'
 
 type RuntimePairingUrlGeneratorProps = {
   framed?: boolean
@@ -66,7 +67,7 @@ export function RuntimePairingUrlGenerator({
   const networkInterfaceLoadIdRef = useRef(0)
   const mountedRef = useMountedRef()
   const { copiedTarget, copyGeneratedUrl, setContainerNode } = useRuntimePairingUrlCopy(mountedRef)
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const chosenInterface = useAppStore((state) =>
     readRuntimePairingInterface(state.settings?.runtimePairingInterface)
   )

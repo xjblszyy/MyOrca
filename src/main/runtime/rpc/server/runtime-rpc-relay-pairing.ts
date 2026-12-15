@@ -10,7 +10,8 @@ import {
 import type { RuntimePairingReach } from '../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
-import { RuntimeRpcPairing } from './runtime-rpc-pairing'
+import type { DeviceEntry } from './pairing/device-entry'
+import { RuntimeRpcBotShareOffers } from './runtime-rpc-bot-share-offers'
 import type {
   MobileRelayPairingProvider,
   PairingOfferUnavailable,
@@ -38,7 +39,60 @@ const RELAY_REQUEST_SUPERSEDED: MobileRelayMintFailure = {
 }
 
 /** Relay invite minting shared by phone pairing and runtime (Orca-to-Orca) access links. */
-export class RuntimeRpcRelayPairing extends RuntimeRpcPairing {
+export class RuntimeRpcRelayPairing extends RuntimeRpcBotShareOffers {
+  // Runtime Relay links mint one at a time; a relay-server switch bumps the generation to supersede them.
+  protected runtimeRelayPairingOfferQueue: Promise<void> = Promise.resolve()
+  protected runtimeRelayPairingOfferGeneration = 0
+
+  /** Before the relay server changes: revokes phones paired through Relay, and takes Relay away from
+   *  runtime grants, which keep their direct access. */
+  async revokeCloudRelayPairings(relayDirectorUrl: string | null): Promise<void> {
+    this.mobilePairingOfferGeneration += 1
+    this.runtimeRelayPairingOfferGeneration += 1
+    await this.mobileRelayPairingOfferQueue
+    await this.runtimeRelayPairingOfferQueue
+    const registry = this.deviceRegistry
+    if (!registry) {
+      throw new Error('device_registry_unavailable')
+    }
+    const devices = registry.listDevices().filter((device) => device.relayBinding)
+    if (
+      !relayDirectorUrl &&
+      (this.relayRevokeOutbox.hasUnscopedBindings() ||
+        devices.some((device) => !device.relayBinding?.relayDirectorUrl))
+    ) {
+      throw new Error(
+        'Restore the previous relay server configuration before switching servers; legacy relay bindings have no known director.'
+      )
+    }
+    if (relayDirectorUrl) {
+      this.relayRevokeOutbox.bindUnscopedTo(relayDirectorUrl)
+    }
+    for (const device of devices) {
+      if (relayDirectorUrl && device.relayBinding && !device.relayBinding.relayDirectorUrl) {
+        registry.setRelayBinding(device.deviceId, { ...device.relayBinding, relayDirectorUrl })
+      }
+    }
+    const current = devices
+      .map((device) => registry.getDevice(device.deviceId))
+      .filter((device): device is DeviceEntry => device !== null)
+    // A grant whose link was minted with Relay works directly too; only its cloud credential belongs to the old server.
+    for (const device of current.filter((entry) => entry.scope === 'runtime')) {
+      if (
+        !device.relayBinding ||
+        !this.queueRelayDeviceRevoke(device.relayBinding) ||
+        !registry.clearRelayBinding(device.deviceId)
+      ) {
+        throw new Error('relay_pairing_cleanup_failed')
+      }
+    }
+    const phones = current.filter((entry) => entry.scope === 'mobile')
+    if (!phones.every((phone) => this.revokeDeviceEntry(phone))) {
+      throw new Error('relay_pairing_cleanup_failed')
+    }
+    this.mobileDesktopRelay?.phonesChanged()
+  }
+
   /** A runtime access link plus a second, Relay-backed link for the same grant. The direct link stays
    *  byte-compatible with older clients, which refuse a runtime offer that carries Relay. */
   async createRuntimeRelayPairingOffer(args: {
@@ -164,7 +218,7 @@ export class RuntimeRpcRelayPairing extends RuntimeRpcPairing {
       return { kind: 'superseded' }
     }
     try {
-      if (!this.setDeviceRelayBinding(deviceId, relayPairing.binding)) {
+      if (!(await this.setRelayDeviceBinding(deviceId, relayPairing.binding))) {
         this.queueOrRetainRelayDeviceRevoke(deviceId, relayPairing.binding)
         return { kind: 'failed', failure: RELAY_BINDING_FAILURE }
       }

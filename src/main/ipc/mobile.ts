@@ -4,7 +4,11 @@ import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { RuntimeAccessGrant } from '../../shared/remote-runtime/host-catalog/runtime-access-grants'
 import type { MobilePairingConnectionMode } from '../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { RuntimePairingReach } from '../../shared/remote-runtime/pairing/runtime-pairing-reach'
-import { isPairedMobileDevice, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
+import {
+  isPairedMobileDevice,
+  isSupersededMobileTokenRow,
+  type DeviceEntry
+} from '../runtime/rpc/server/pairing/device-entry'
 import {
   requestMobilePairingOffer,
   requestRuntimePairingOffer
@@ -131,7 +135,7 @@ export function registerMobileHandlers(
       _event,
       args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach; relay?: boolean }
     ) => {
-      const offer = await requestRuntimePairingOffer(
+      const direct = await requestRuntimePairingOffer(
         rpcServer,
         {
           // A Relay link works without a picked address, so main chooses the direct one itself.
@@ -143,6 +147,7 @@ export function registerMobileHandlers(
         },
         getDefaultRouteInterfaceNames
       )
+      const offer = direct.available ? await rpcServer.withTestRelayInvite(direct) : direct
       if (!offer.available) {
         // Preserve actionable widening failure guidance rather than generic unavailability.
         return offer.reason === 'network_exposure_failed'
@@ -192,14 +197,16 @@ export function registerMobileHandlers(
     }
     const all = registry.listDevices()
     return {
-      devices: all.filter(isPairedMobileDevice).map((d) => ({
-        deviceId: d.deviceId,
-        name: d.name,
-        pairedAt: d.pairedAt,
-        lastSeenAt: d.lastSeenAt,
-        usesLegacyEncryption: usesLegacyE2EE(d),
-        ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {})
-      }))
+      devices: all
+        .filter((d) => isPairedMobileDevice(d) && !isSupersededMobileTokenRow(d, all))
+        .map((d) => ({
+          deviceId: d.deviceId,
+          name: d.name,
+          pairedAt: d.pairedAt,
+          lastSeenAt: d.lastSeenAt,
+          usesLegacyEncryption: usesLegacyE2EE(d),
+          ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {})
+        }))
     }
   })
 
@@ -212,7 +219,8 @@ export function registerMobileHandlers(
     const all = registry.listDevices({ fresh: true })
     return {
       grants: all
-        .filter((d) => d.scope === 'runtime')
+        // A relayed client's child is its desktop's to manage, and goes with that desktop's grant.
+        .filter((d) => d.scope === 'runtime' && d.parentDeviceId === undefined)
         .sort((a, b) => b.pairedAt - a.pairedAt)
         .map((d) => toRuntimeAccessGrant(d, all))
     }

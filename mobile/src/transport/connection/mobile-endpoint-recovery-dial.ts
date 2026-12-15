@@ -47,9 +47,11 @@ export function createSupervisorSessionEstablisher(args: {
     setRelayRouting: args.dependencies.setRelayRouting,
     bundle: args.bundle,
     adoptBundle: args.adoptBundle,
-    recordMigration: () => {
+    recordMigration: (fromLiveDirect) => {
+      args.controller.failureCount.handoffs.noteConnected()
+      args.controller.failureCount.resetSpareFailures()
       args.clearRotationPending()
-      args.hysteresis.recordMigration(args.dependencies.now())
+      args.hysteresis.recordRelayTakeover(args.dependencies.now(), fromLiveDirect)
       relayDiagnosticLog.logRelayConnected(args.logRelay)
     },
     scheduleLease: (expiry) =>
@@ -109,8 +111,6 @@ export async function executeRelayRecoveryDial(args: {
   readBundle: () => Promise<MobileRelayCredentialBundle | null>
   adoptBundle: (bundle: MobileRelayCredentialBundle | null) => void
   isActive: () => boolean
-  /** Also true while relay races a direct dial that has spent its head start. */
-  recoveryDue: () => boolean
   logRelay: RelayRecoveryLog
 }): Promise<RelayRecoveryDialOutcome> {
   const initialBundle = args.getBundle()
@@ -139,7 +139,8 @@ export async function executeRelayRecoveryDial(args: {
       withdrewWithoutDial: false
     }
   }
-  const recoveryNeeded = args.forceReplacement || args.recoveryDue()
+  const recoveryNeeded =
+    args.forceReplacement || args.relayReconnect.needsRecovery(args.logical.getState())
   if (!args.isActive() || !recoveryNeeded || args.extraAbort?.()) {
     return {
       clearPendingReplace: false,
@@ -148,7 +149,8 @@ export async function executeRelayRecoveryDial(args: {
       withdrewWithoutDial: true
     }
   }
-  args.logical.setRecoveryPath('relay', args.relayReconnect.getFailureCount())
+  args.logical.setRecoveryPath('relay', args.relayReconnect.failureCount.current())
+  args.relayReconnect.failureCount.handoffs.beginDial()
   const dialed = await args.sessionEstablisher.dialEligible(selection.credentials, args.extraAbort)
   if (dialed.outcome === 'established') {
     return {
@@ -168,7 +170,12 @@ export async function executeRelayRecoveryDial(args: {
     }
   }
   const scheduleRetry = (!args.forceReplacement || args.ownsRecovery) && args.isActive()
-  args.relayReconnect.registerFailure(dialed.error, scheduleRetry, dialed)
+  const spare =
+    args.forceReplacement &&
+    !args.ownsRecovery &&
+    args.logical.getActivePath() === 'relay' &&
+    args.logical.getState() === 'connected'
+  args.relayReconnect.registerFailure(dialed.error, scheduleRetry, { ...dialed, spare })
   recoveryPresentation.clearIfCredentialBlocked(args.logical, args.relayReconnect)
   if (args.ownsRecovery) {
     suspendRelayIfStillConnected(args.relayReconnect, args.logical)

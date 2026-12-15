@@ -41,7 +41,8 @@ export type RuntimeServerRowState = {
   hostDescriptorText: string | null
   title: string
   /** Set while this server's connections go through Orca Relay. */
-  viaRelay: boolean
+  /** Shown in place of the address while this server is reached through Orca Relay. */
+  relayRoute: string | null
   relayFailure: NonNullable<RuntimeEnvironmentStatus['snapshot']>['relayFailure']
 }
 
@@ -120,7 +121,10 @@ export function useRuntimeServerRowState(
     descriptorStatus,
     hostDescriptorText: hostDisplay.descriptorLine,
     title: hostDisplay.title,
-    viaRelay: runtimeStatusEntry?.snapshot?.route === 'relay',
+    relayRoute:
+      runtimeStatusEntry?.snapshot?.route === 'relay'
+        ? t('auto.components.settings.serverList.throughRelay', 'Through Orca Relay')
+        : null,
     relayFailure: runtimeStatusEntry?.snapshot?.relayFailure
   }
 }

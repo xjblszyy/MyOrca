@@ -73,8 +73,8 @@ export async function switchCloudServer(
   const settings = requireCustomCloudServer(value, ports.packaged)
   const previous = ports.store.getSettings().customCloudServer ?? DEFAULT_CLOUD_SERVER
   return ports.account.withCloudServerSwitch(async (serverChanging) => {
-    const oldConfig = getOrcaCloudAuthConfig(process.env, ports.packaged, previous)
-    const nextConfig = getOrcaCloudAuthConfig(process.env, ports.packaged, settings)
+    const oldConfig = getOrcaCloudAuthConfig(process.env, ports.packaged, undefined, previous)
+    const nextConfig = getOrcaCloudAuthConfig(process.env, ports.packaged, undefined, settings)
     const unchanged =
       oldConfig.configured && nextConfig.configured
         ? oldConfig.config.apiBaseUrl === nextConfig.config.apiBaseUrl &&

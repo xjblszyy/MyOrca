@@ -149,7 +149,7 @@ describe('runtime access links through Orca Relay', () => {
       }
       expect(server.getDeviceRegistry()!.isRelayEnabled(direct.deviceId)).toBe(false)
 
-      const auth = getOrcaCloudAuthConfig({}, true, undefined, false)
+      const auth = getOrcaCloudAuthConfig({}, true, false, undefined)
       if (!auth.configured) {
         throw new Error('auth config unavailable')
       }
@@ -181,12 +181,16 @@ describe('runtime access links through Orca Relay', () => {
   })
 
   it('lets a paired Orca reach only its own Relay credential calls, not pairing administration', () => {
-    const paired = { kind: 'runtime-paired', grants: [] } as const
-    expect(denyRpcMethodForCaller(paired, 'pairing.getEndpoints', 'pairing-admin')).toBeNull()
-    expect(denyRpcMethodForCaller(paired, 'pairing.provisionRelay', 'pairing-admin')).toBeNull()
-    expect(denyRpcMethodForCaller(paired, 'pairing.createOffer', 'pairing-admin')).toContain(
-      'pairing-admin'
-    )
+    const paired = { kind: 'runtime-paired', grants: [], relayCredentialSelf: true } as const
+    expect(
+      denyRpcMethodForCaller(paired, 'pairing.getEndpoints', 'pairing-admin', undefined)
+    ).toBeNull()
+    expect(
+      denyRpcMethodForCaller(paired, 'pairing.provisionRelay', 'pairing-admin', undefined)
+    ).toBeNull()
+    expect(
+      denyRpcMethodForCaller(paired, 'pairing.createOffer', 'pairing-admin', undefined)
+    ).toContain('pairing-admin')
   })
 
   it('queues the cloud credential revoke when the grant is revoked or its link rotated', async () => {

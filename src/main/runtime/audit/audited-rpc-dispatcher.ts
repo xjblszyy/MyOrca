@@ -2,33 +2,32 @@ import { randomUUID } from 'node:crypto'
 import { auditContent, isTerminalAuditMethod } from '../../../shared/audit/audit-record-content'
 import type { RpcRequest, RpcResponse } from '../rpc/core'
 import type { RpcDispatchStreamingOptions } from '../rpc/dispatch/dispatcher-stream-options'
-import { RpcDispatcher, type DispatcherOptions } from '../rpc/dispatcher'
-import type { AuditCaller, AuditTrail } from './audit-trail'
-
-export type AuditedDispatcherOptions = DispatcherOptions & {
-  audit: AuditTrail
-  deviceName: (deviceId: string) => string | undefined
-}
+import { RpcDispatcher } from '../rpc/dispatcher'
+import { AuditTrail, type AuditCaller } from './audit-trail'
 
 /** The server's dispatcher: every request it is handed, and every answer, also goes to the audit trail. */
 export class AuditedRpcDispatcher extends RpcDispatcher {
-  private readonly audit: AuditTrail
-  private readonly deviceName: (deviceId: string) => string | undefined
+  private audit: AuditTrail | null = null
+  private deviceName: (deviceId: string) => string | undefined = () => undefined
 
-  constructor({ audit, deviceName, ...options }: AuditedDispatcherOptions) {
-    super(options)
-    this.audit = audit
+  /** Starts the trail for the server whose data lives at `userDataPath`. */
+  recordTo(userDataPath: string, deviceName: (deviceId: string) => string | undefined): void {
+    this.audit = new AuditTrail(userDataPath, process.env)
     this.deviceName = deviceName
+  }
+
+  async flushAudit(): Promise<void> {
+    await this.audit?.flush()
   }
 
   override async dispatch(
     request: RpcRequest,
     options?: RpcDispatchStreamingOptions
   ): Promise<RpcResponse> {
-    if (!this.audit.records(request.method)) {
+    if (!this.audit?.records(request.method)) {
       return super.dispatch(request, options)
     }
-    const call = this.begin(request, options)
+    const call = this.begin(this.audit, request, options)
     const response = await super.dispatch(request, options)
     call.answered(response)
     return response
@@ -39,10 +38,10 @@ export class AuditedRpcDispatcher extends RpcDispatcher {
     reply: (response: RpcResponse) => void,
     options?: RpcDispatchStreamingOptions
   ): Promise<void> {
-    if (!this.audit.records(request.method)) {
+    if (!this.audit?.records(request.method)) {
       return super.dispatchStreamingObjects(request, reply, options)
     }
-    const call = this.begin(request, options)
+    const call = this.begin(this.audit, request, options)
     try {
       await super.dispatchStreamingObjects(
         request,
@@ -58,8 +57,11 @@ export class AuditedRpcDispatcher extends RpcDispatcher {
     }
   }
 
-  private begin(request: RpcRequest, options: RpcDispatchStreamingOptions | undefined) {
-    const { audit } = this
+  private begin(
+    audit: AuditTrail,
+    request: RpcRequest,
+    options: RpcDispatchStreamingOptions | undefined
+  ) {
     const { method } = request
     const call = randomUUID()
     const startedAt = Date.now()

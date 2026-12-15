@@ -47,8 +47,8 @@ function endpoint(baseUrl: string, path: string): string {
 export function getOrcaCloudAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
   packaged: boolean = isPackagedOrcaBuild(),
-  saved: CustomCloudServerSettings | undefined = getSavedCloudServerSettings(),
-  managed: boolean = isDeviceManaged()
+  managed: boolean = isDeviceManaged(),
+  saved: CustomCloudServerSettings | undefined = getSavedCloudServerSettings()
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.
   const effectiveEnv: NodeJS.ProcessEnv = packaged && managed ? {} : env
@@ -62,7 +62,8 @@ export function getOrcaCloudAuthConfig(
     effectiveEnv.ORCA_RELAY_URL?.trim()
   ]
   const environmentOverride = environmentValues.some(Boolean)
-  if (environmentOverride && !environmentValues.every(Boolean)) {
+  // A development build may leave the relay at the first-party one.
+  if (environmentOverride && packaged && !environmentValues.every(Boolean)) {
     return {
       configured: false,
       setupMessage: 'Set ORCA_CLOUD_API_URL, ORCA_CLOUD_CLIENT_ID and ORCA_RELAY_URL together.'
@@ -87,7 +88,7 @@ export function getOrcaCloudAuthConfig(
     : custom?.clientId || (packaged ? PRODUCTION_CLIENT_ID : undefined)
   const relayDirectorUrl = cleanOrigin(
     environmentOverride
-      ? effectiveEnv.ORCA_RELAY_URL
+      ? effectiveEnv.ORCA_RELAY_URL || (packaged ? undefined : PRODUCTION_RELAY_DIRECTOR_URL)
       : custom?.relayDirectorUrl || PRODUCTION_RELAY_DIRECTOR_URL,
     allowLoopbackHttp
   )

@@ -189,7 +189,7 @@ function stateFor(
   const key = [
     direct.endpoint,
     direct.hostPublicKeyB64,
-    direct.credential.deviceToken,
+    'deviceToken' in direct.credential ? direct.credential.deviceToken : direct.credential.deviceId,
     environment.connectionDependency ?? ''
   ].join('\0')
   const existing = states.get(environment.id)

@@ -60,7 +60,6 @@ describe('Orca cloud auth config read from the installed app environment', () =>
           ORCA_CLOUD_CLIENT_ID: 'spoofed-client'
         },
         true,
-        undefined,
         true
       )
     ).toMatchObject({
@@ -90,7 +89,7 @@ it('resolves environment overrides before the enabled saved server and productio
     clientId: 'self-hosted',
     relayDirectorUrl: 'https://relay.example.test'
   }
-  expect(getOrcaCloudAuthConfig({}, true, saved)).toMatchObject({
+  expect(getOrcaCloudAuthConfig({}, true, undefined, saved)).toMatchObject({
     configured: true,
     config: {
       apiBaseUrl: 'https://auth.example.test',
@@ -106,6 +105,7 @@ it('resolves environment overrides before the enabled saved server and productio
         ORCA_RELAY_URL: 'https://env-relay.example.test'
       },
       true,
+      undefined,
       saved
     )
   ).toMatchObject({
@@ -116,7 +116,7 @@ it('resolves environment overrides before the enabled saved server and productio
       relayDirectorUrl: 'https://env-relay.example.test'
     }
   })
-  expect(getOrcaCloudAuthConfig({}, true, { ...saved, enabled: false })).toMatchObject({
+  expect(getOrcaCloudAuthConfig({}, true, undefined, { ...saved, enabled: false })).toMatchObject({
     configured: true,
     config: {
       apiBaseUrl: 'https://login.onorca.dev',
@@ -134,15 +134,21 @@ it('requires a complete environment server triple and never fills missing fields
     relayDirectorUrl: 'https://custom-relay.example.test'
   }
   expect(
-    getOrcaCloudAuthConfig({ ORCA_RELAY_URL: 'https://relay.onorca.dev' }, true, saved)
+    getOrcaCloudAuthConfig({ ORCA_RELAY_URL: 'https://relay.onorca.dev' }, true, undefined, saved)
   ).toMatchObject({ configured: false })
   expect(
-    getOrcaCloudAuthConfig({ ORCA_CLOUD_API_URL: 'https://env-auth.example.test' }, false, saved)
+    getOrcaCloudAuthConfig(
+      { ORCA_CLOUD_API_URL: 'https://env-auth.example.test' },
+      false,
+      undefined,
+      saved
+    )
   ).toMatchObject({ configured: false })
   expect(
     getOrcaCloudAuthConfig(
       { ORCA_CLOUD_API_URL: 'https://env-auth.example.test', ORCA_CLOUD_CLIENT_ID: 'env-client' },
       true,
+      undefined,
       saved
     )
   ).toMatchObject({ configured: false })
@@ -154,6 +160,7 @@ it('requires a complete environment server triple and never fills missing fields
         ORCA_RELAY_URL: 'https://env-relay.example.test'
       },
       false,
+      undefined,
       saved
     )
   ).toMatchObject({
@@ -164,7 +171,9 @@ it('requires a complete environment server triple and never fills missing fields
       relayDirectorUrl: 'https://env-relay.example.test'
     }
   })
-  expect(getOrcaCloudAuthConfig({}, false, undefined)).toMatchObject({ configured: false })
+  expect(getOrcaCloudAuthConfig({}, false, undefined, undefined)).toMatchObject({
+    configured: false
+  })
 })
 
 it('requires an explicit service URL for the effective server, ignoring overridden saved settings', () => {
@@ -175,7 +184,7 @@ it('requires an explicit service URL for the effective server, ignoring overridd
     relayDirectorUrl: 'https://custom-relay.example.test'
   }
   const resolve = (env: NodeJS.ProcessEnv, enabled = true) => {
-    const result = getOrcaCloudAuthConfig(env, true, { ...saved, enabled })
+    const result = getOrcaCloudAuthConfig(env, true, undefined, { ...saved, enabled })
     if (!result.configured) {
       throw new Error(result.setupMessage)
     }

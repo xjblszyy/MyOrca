@@ -5,6 +5,8 @@ on:
   push:
     tags:
       - 'myorca-build-v*'
+      # Desktop clients only: skips the Linux server tarball.
+      - 'myorca-client-v*'
   workflow_dispatch:
 
 permissions:
@@ -27,14 +29,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          notes="Unsigned builds from $GITHUB_SHA. Windows is the x64 desktop installer; macOS is the Apple silicon desktop app."
+          case "$TAG" in
+            myorca-client-v*) ;;
+            *) notes="$notes Linux arm64 is the server-only tarball (no desktop needed)." ;;
+          esac
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
-              --title "MyOrca $TAG" \
-              --notes "Unsigned builds from $GITHUB_SHA. Linux arm64 is the server-only tarball (no desktop needed); Windows is the x64 desktop installer; macOS is the Apple silicon desktop app."
+              --title "MyOrca $TAG" --notes "$notes"
 
   linux-arm64-server:
     needs: release
-    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') && !startsWith(github.ref_name, 'myorca-client-v') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     permissions:

@@ -1,3 +1,4 @@
+import { agentCliPolicy } from '../../shared/updater/agent-cli-update-mode'
 import type {
   AccountDeletionPreviewResult,
   AccountDeletionStartResult
@@ -155,11 +156,10 @@ export class OrcaAccountService {
   ): Promise<CreateCloudLinkedOrcaProfileResult> {
     this.assertCloudServerStable()
     const generation = this.cloudServerGeneration
-    const result = await createCloudLinkedOrcaProfile(
-      this.userDataPath(),
-      args,
-      () => generation === this.cloudServerGeneration
-    )
+    const result = await createCloudLinkedOrcaProfile(this.userDataPath(), {
+      ...args,
+      mayCommit: () => generation === this.cloudServerGeneration
+    })
     if (result.status === 'created') {
       onCreated?.(result.profile.id)
       this.hooks.onAuthMutation?.()
@@ -246,6 +246,7 @@ export class OrcaAccountService {
 
 function authPolicyChanged(previous: OrcaProfileAuthStatus, next: OrcaProfileAuthStatus): boolean {
   return (
+    agentCliPolicy(previous) !== agentCliPolicy(next) ||
     previous.cloud?.activeOrgId !== next.cloud?.activeOrgId ||
     previous.state !== next.state ||
     previous.managedGate?.blocked !== next.managedGate?.blocked ||
