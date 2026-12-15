@@ -1,5 +1,6 @@
 import { Button } from '../../../ui/button'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { useOrcaProfileAuthStatusRefresh } from '../../../orca-profiles/use-orca-profile-auth-status-refresh'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -10,7 +11,7 @@ export function useRuntimeRelayShareReady(): boolean {
 export function RuntimeRelaySharePanel(): React.JSX.Element {
   const t = useTranslate()
   const authStatus = useAppStore((state) => state.orcaProfileAuthStatus)
-  const connect = useAppStore((state) => state.connectCurrentOrcaProfile)
+  const connect = appStoreActions.connectCurrentOrcaProfile
   const ready = useRuntimeRelayShareReady()
   useOrcaProfileAuthStatusRefresh()
   // An unconfigured build has no account to sign in to, so a Sign in button would be dead.

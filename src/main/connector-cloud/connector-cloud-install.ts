@@ -95,6 +95,9 @@ export function createConnectorCloud({
     process.env.ORCA_CONNECTOR_URL,
     !environment.isPackaged()
   )
+  // The custom cloud server can change while this runs, so tokens are minted against the current one.
+  const credentialsFor = (config: typeof auth.config) =>
+    desktopConnectorCredentials(config, userDataPath)
   const canUseCloudAccount = (current = getOrcaCloudAuthConfig()) =>
     current.configured && !requiresExplicitCloudServiceUrl(current.config, explicitOrigin)
   const migratePlaces = botPlaceMigrationOnHello(
@@ -146,11 +149,11 @@ export function createConnectorCloud({
     origin: resolveConnectorOrigin(process.env, environment.isPackaged()),
     isFenced,
     account: () => (canUseCloudAccount() ? connectorAccount(userDataPath) : null),
-    ...desktopConnectorCredentials(auth.config, userDataPath),
+    ...credentialsFor(auth.config),
     mintFor: (account) => async () => {
       const current = getOrcaCloudAuthConfig()
       return current.configured && canUseCloudAccount(current)
-        ? desktopConnectorCredentials(current.config, userDataPath).mintFor(account)()
+        ? credentialsFor(current.config).mintFor(account)()
         : SIGNED_OUT
     },
     onStatusChanged: () => runtime.notifyBotsChanged({ kinds: ['settings'] }),
