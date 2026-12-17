@@ -1,16 +1,16 @@
 import { Button } from '../../../ui/button'
-import { useAppStore } from '@/store'
 import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useOrcaProfileAuthStatusRefresh } from '../../../orca-profiles/use-orca-profile-auth-status-refresh'
 import { useTranslate } from '@/i18n/use-translate'
 
 export function useRuntimeRelayShareReady(): boolean {
-  return useAppStore((state) => state.orcaProfileAuthStatus?.state === 'connected')
+  return useAppStoreKey('orcaProfileAuthStatus', (auth) => auth?.state === 'connected')
 }
 
 export function RuntimeRelaySharePanel(): React.JSX.Element {
   const t = useTranslate()
-  const authStatus = useAppStore((state) => state.orcaProfileAuthStatus)
+  const authStatus = useAppStoreKey('orcaProfileAuthStatus')
   const connect = appStoreActions.connectCurrentOrcaProfile
   const ready = useRuntimeRelayShareReady()
   useOrcaProfileAuthStatusRefresh()

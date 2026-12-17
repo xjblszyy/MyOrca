@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../../../store/index'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { refreshPairedMobileDevices } from '../paired-mobile-devices'
 import {
   DEFAULT_CLOUD_SERVER,
@@ -34,7 +35,7 @@ export function useCustomRelayServer({
   connectionMode: MobilePairingConnectionMode
   onConnectionModeChange: (mode: MobilePairingConnectionMode) => void
 }) {
-  const authStatus = useAppStore((s) => s.orcaProfileAuthStatus)
+  const authStatus = useAppStoreKey('orcaProfileAuthStatus')
   const [state, setState] = useState<CloudServerSettingsState | null>(null)
   const [edited, setEdited] = useState<CustomRelayDraft | null>(null)
   const [pending, setPending] = useState<CustomCloudServerSettings | null>(null)
@@ -158,7 +159,7 @@ export function useCustomRelayServer({
       setPending(null)
       setResult(null)
       // Reselect only once the signed-out status has reached the store that resets the mode.
-      const status = await useAppStore.getState().fetchOrcaProfileAuthStatus()
+      const status = await appStoreActions.fetchOrcaProfileAuthStatus()
       // Without a relay server to sign in to (a build with no hosted relay), LAN is the only usable path.
       reselectModeRef.current = status?.configured === false ? 'local-only' : 'automatic'
       setBusy(null)
