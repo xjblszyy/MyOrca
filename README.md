@@ -29,7 +29,7 @@
 
 ## MyOrca 新增功能
 
-这是 [stablyai/orca](https://github.com/stablyai/orca) 的分支，跟随上游正式版（当前 v1.4.310），并在客户端上增加了下面这些功能。Windows 和 macOS 安装包在本仓库的 [Releases](https://github.com/xjblszyy/MyOrca/releases) 页面下载。
+这是 [stablyai/orca](https://github.com/stablyai/orca) 的分支，跟随上游正式版（当前 v1.4.312），并在客户端上增加了下面这些功能。Windows 和 macOS 安装包在本仓库的 [Releases](https://github.com/xjblszyy/MyOrca/releases) 页面下载。
 
 ### 同步文件夹
 
@@ -336,9 +336,9 @@ Pair with your desktop app to monitor and steer your agents from your phone.
 
 - **Discord:** Join the community on **[Discord](https://discord.gg/fzjDKHxv8Q)**.
 - **Twitter / X:** Follow **[@orca_build](https://x.com/orca_build)** for updates and announcements.
-- **WeChat:** Scan to join Orca community WeChat Group 28.
+- **WeChat:** Scan to join the Orca community WeChat group.
 
-  <img src="docs/assets/wechat-qr.png" alt="WeChat QR code for Orca community Group 28" width="160" />
+  <img src="docs/assets/wechat-qr.png" alt="WeChat QR code for the Orca community group" width="160" />
 
 - **Feedback &amp; Ideas:** We ship fast. Missing something? [Request a new feature](https://github.com/stablyai/orca/issues).
 - **Privacy:** See the [privacy &amp; telemetry docs](https://orca.dev/docs/telemetry) for what anonymous usage data Orca collects and how to opt out.

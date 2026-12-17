@@ -8,7 +8,7 @@ import {
   testCloudServerConnection
 } from '../../orca-profiles/cloud-auth/profile-cloud-server-settings'
 import { mainProcessState as state } from '../../startup/main-process-state'
-import { replaceMainProcessRelayService } from '../../startup/cloud-startup/main-process-relay-startup'
+import { startMainProcessRelayService } from '../../startup/cloud-startup/main-process-relay-startup'
 import { broadcastOrcaProfileAuthStatusChanged } from './orca-profile-auth-status-broadcast'
 
 export function registerCloudServerHandlers(store: Store, account: OrcaAccountService): void {
@@ -39,7 +39,7 @@ export function registerCloudServerHandlers(store: Store, account: OrcaAccountSe
           state.core.relayHost?.signOutStarted()
           state.core.relayHost?.stop()
         },
-        restartRelay: () => replaceMainProcessRelayService(runtimeRpc),
+        restartRelay: () => startMainProcessRelayService(runtimeRpc),
         forgetRelayRoutes: forgetRuntimeEnvironmentRelayRoutesForDirector
       })
     } finally {

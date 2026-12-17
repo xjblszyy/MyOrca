@@ -1,4 +1,4 @@
-import { app, powerMonitor } from 'electron'
+import { app } from 'electron'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { installRelayHost } from '../../runtime/mobile-cloud-relay/relay-host-install'
@@ -11,11 +11,6 @@ import { isMainProcessCloudFenced } from './cloud-lifecycle'
  * reach it without a direct path. Register before proxy readiness; the install waits for it.
  */
 export function startMainProcessRelayService(runtimeRpc: OrcaRuntimeRpcServer): void {
-  replaceMainProcessRelayService(runtimeRpc)
-  powerMonitor.on('resume', () => state.core.relayHost?.ensureLive())
-}
-
-export function replaceMainProcessRelayService(runtimeRpc: OrcaRuntimeRpcServer): void {
   state.core.relayHost?.stop()
   if (isMainProcessCloudFenced()) {
     return
