@@ -7,9 +7,16 @@ const sharing = { enabled: true }
 vi.mock('../../orca-profiles/profile-index-store', () => ({
   ensureActiveOrcaProfile: () => ({ profile: { id: 'p', cloud: { userId: 'u' } } })
 }))
-vi.mock('../../orca-profiles/cloud-auth/profile-cloud-auth-config', () => ({
-  getOrcaCloudAuthConfig: () => ({ configured: true, config: {} })
-}))
+vi.mock('../../orca-profiles/cloud-auth/profile-cloud-auth-config', async () => {
+  const { DEFAULT_CLOUD_SERVER } = await import('../../../shared/settings/custom-cloud-server')
+  const { authServerUrl: apiBaseUrl, clientId, relayDirectorUrl } = DEFAULT_CLOUD_SERVER
+  return {
+    getOrcaCloudAuthConfig: () => ({
+      configured: true,
+      config: { apiBaseUrl, clientId, relayDirectorUrl }
+    })
+  }
+})
 // The refresh is where a slow token exchange lets the switch change before the write.
 vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-refresh', () => ({
   runWithFreshOrcaCloudSession: async (
