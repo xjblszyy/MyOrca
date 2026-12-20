@@ -56,7 +56,8 @@ export function RuntimeHostAccessForm({
     allowLoopback && parsed.ok && hostAccessLinkNeedsTunnel(parsed.value)
   const loopbackBlocked =
     parsed.ok && hostAccessLinkNeedsTunnel(parsed.value) && !tunnelOverrideEnabled
-  const inputError = accessLink.trim() !== '' && !parsed.ok
+  const [attempted, setAttempted] = useState(false)
+  const inputError = (attempted || accessLink.trim() !== '') && !parsed.ok
   const describedBy = failure
     ? 'runtime-server-verification-error'
     : inputError
@@ -72,6 +73,7 @@ export function RuntimeHostAccessForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
+        setAttempted(true)
         if (canSubmit) {
           onSubmit(tunnelOverrideEnabled)
         }
@@ -221,7 +223,7 @@ export function RuntimeHostAccessForm({
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           {t('auto.components.settings.RuntimeHostAccessForm.cancel', 'Cancel')}
         </Button>
-        <Button type="submit" size="sm" disabled={!canSubmit}>
+        <Button type="submit" size="sm" disabled={busy || loopbackBlocked}>
           {busy ? <Loader2 className="animate-spin" /> : <Plus />}
           {tunnelOverrideEnabled
             ? t(

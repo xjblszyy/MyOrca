@@ -151,19 +151,18 @@ export class OrcaAccountService {
     return result
   }
 
-  /** `onCreated` runs before the account hooks, for per-profile setup the caller owns. */
   async createCloudLinked(
     args: CreateCloudLinkedOrcaProfileArgs,
-    onCreated?: (profileId: string) => void
+    initialize?: (profileId: string) => void | Promise<void>
   ): Promise<CreateCloudLinkedOrcaProfileResult> {
     this.assertCloudServerStable()
     const generation = this.cloudServerGeneration
-    const result = await createCloudLinkedOrcaProfile(this.userDataPath(), {
-      ...args,
-      mayCommit: () => generation === this.cloudServerGeneration
-    })
+    const result = await createCloudLinkedOrcaProfile(
+      this.userDataPath(),
+      { ...args, mayCommit: () => generation === this.cloudServerGeneration },
+      initialize
+    )
     if (result.status === 'created') {
-      onCreated?.(result.profile.id)
       this.hooks.onAuthMutation?.()
     }
     return result

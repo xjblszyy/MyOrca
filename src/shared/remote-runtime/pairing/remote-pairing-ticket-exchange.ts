@@ -1,9 +1,5 @@
 import type { PairingOffer } from './mobile-relay-pairing-offer'
-import { encodePairingOffer } from './pairing'
-import {
-  pairedRuntimeConnectionFromOffer,
-  type PairedRuntimeConnection
-} from './paired-runtime-connection'
+import { pairedRuntimeConnectionFromOffer } from './paired-runtime-connection'
 import {
   EXCHANGE_PAIRING_TICKET_METHOD,
   PAIRING_TICKET_EXCHANGE_RUNTIME_CAPABILITY
@@ -19,28 +15,28 @@ function randomHexToken(): string {
 }
 
 /**
- * Swap an access link's pairing token for one generated here, returning the pairing code to save.
- * The host keeps accepting the link until this client first signs in with the new token, so any
- * failure (older host, refusal, timeout) returns the original code unchanged.
+ * Swap an already saved access link's pairing token for one generated here, returning what
+ * `saveExchanged` returns, or null when the link stays as saved. The host keeps accepting the link
+ * until this client first signs in with the new token, so any failure (older host, refusal,
+ * timeout, failed save) leaves the saved link working. Call it only after the link is saved: a save
+ * the store refuses must never reach the host, or the retry finds the link already claimed.
  */
-export async function exchangeRemotePairingTicket(args: {
-  pairingCode: string
+export async function exchangeRemotePairingTicket<TSaved>(args: {
   offer: PairingOffer
   hostCapabilities: readonly string[] | undefined
+  saveExchanged: (deviceToken: string) => Promise<TSaved>
   send?: typeof sendRemoteRuntimeRequestOnSocket
   timeoutMs?: number
-  /** Dial somewhere other than the link's own address, such as an Orca Relay tunnel to the host. */
-  connectionFor?: (offer: PairingOffer) => PairedRuntimeConnection
-}): Promise<string> {
+}): Promise<TSaved | null> {
   if (!args.hostCapabilities?.includes(PAIRING_TICKET_EXCHANGE_RUNTIME_CAPABILITY)) {
-    return args.pairingCode
+    return null
   }
   const deviceToken = randomHexToken()
   const send = args.send ?? sendRemoteRuntimeRequestOnSocket
-  const connectionFor = args.connectionFor ?? pairedRuntimeConnectionFromOffer
+  let saved: TSaved
   try {
     const response = await send(
-      connectionFor(args.offer),
+      pairedRuntimeConnectionFromOffer(args.offer),
       EXCHANGE_PAIRING_TICKET_METHOD,
       { deviceToken },
       args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,
@@ -52,26 +48,26 @@ export async function exchangeRemotePairingTicket(args: {
       undefined
     )
     if (!response.ok) {
-      return args.pairingCode
+      return null
     }
-    const exchanged = { ...args.offer, deviceToken }
-    // Sign in once now so the host retires the link immediately; a host downgraded before this
-    // client's first later use would not know the new token. The host already stored it, so a
-    // failure here still leaves the new token working.
-    await send(
-      connectionFor(exchanged),
-      'status.get',
-      undefined,
-      args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined
-    ).catch(() => undefined)
-    return encodePairingOffer(exchanged)
+    saved = await args.saveExchanged(deviceToken)
   } catch {
-    return args.pairingCode
+    return null
   }
+  // Sign in once now so the host retires the link immediately; a host downgraded before this
+  // client's first later use would not know the new token. The host already stored it, so a
+  // failure here still leaves the new token working.
+  await send(
+    pairedRuntimeConnectionFromOffer({ ...args.offer, deviceToken }),
+    'status.get',
+    undefined,
+    args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined
+  ).catch(() => undefined)
+  return saved
 }

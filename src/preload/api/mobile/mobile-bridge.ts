@@ -10,7 +10,13 @@ import type { RuntimePairingUrlResult } from './mobile-api'
 
 export const mobileApi = {
   listNetworkInterfaces: (): Promise<{
-    interfaces: { name: string; address: string; hasDefaultRoute?: boolean; tunnel?: boolean }[]
+    interfaces: {
+      name: string
+      address: string
+      hasDefaultRoute?: boolean
+      tunnel?: boolean
+      tailscale?: boolean
+    }[]
   }> => ipcRenderer.invoke('mobile:listNetworkInterfaces'),
 
   getPairingQR: (args?: {

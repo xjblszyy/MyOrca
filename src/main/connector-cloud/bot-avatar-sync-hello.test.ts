@@ -63,7 +63,6 @@ vi.mock('./connector-token-mint', () => ({
   })
 }))
 vi.mock('../google/google-connect', () => ({ getGoogleConnect: () => null }))
-vi.mock('../google/google-credential-store', () => ({ onGoogleAccountWritten: () => () => {} }))
 vi.mock('../runtime/rpc/methods/bots-composio-upkeep', () => ({
   installComposioUpkeep: () => ({ soon: () => {}, stop: () => {} })
 }))

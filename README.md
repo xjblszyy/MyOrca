@@ -29,7 +29,7 @@
 
 ## MyOrca 新增功能
 
-这是 [stablyai/orca](https://github.com/stablyai/orca) 的分支，跟随上游正式版（当前 v1.4.312），并在客户端上增加了下面这些功能。Windows 和 macOS 安装包在本仓库的 [Releases](https://github.com/xjblszyy/MyOrca/releases) 页面下载。
+这是 [stablyai/orca](https://github.com/stablyai/orca) 的分支，跟随上游正式版（当前 v1.4.315），并在客户端上增加了下面这些功能。Windows 和 macOS 安装包在本仓库的 [Releases](https://github.com/xjblszyy/MyOrca/releases) 页面下载。
 
 ### 同步文件夹
 
@@ -120,7 +120,7 @@ Pair a Remote Orca Server, work on any SSH host, or give a worktree its own clou
 
 Pair Orca with the mobile app to get pinged when an agent needs you, reply in chat, and keep work moving on any of your machines when you are away from your desk.
 
-[iOS App Store](https://apps.apple.com/us/app/orca-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Android APK 0.0.78](https://github.com/stablyai/orca/releases/download/android-v0.0.78/app-release.apk) · [Docs →](https://orca.dev/docs/mobile)
+[iOS App Store](https://apps.apple.com/us/app/orca-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Android APK 0.0.79](https://github.com/stablyai/orca/releases/download/android-v0.0.79/app-release.apk) · [Docs →](https://orca.dev/docs/mobile)
 
 </td>
 <td width="50%">
@@ -328,7 +328,7 @@ yay -S stably-orca-bin
 Pair with your desktop app to monitor and steer your agents from your phone.
 
 - **iOS:** [Download on the App Store](https://apps.apple.com/us/app/orca-ide/id6766130217)
-- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Download APK 0.0.78](https://github.com/stablyai/orca/releases/download/android-v0.0.78/app-release.apk) · [Install guide](https://orca.dev/docs/android-apk)
+- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Download APK 0.0.79](https://github.com/stablyai/orca/releases/download/android-v0.0.79/app-release.apk) · [Install guide](https://orca.dev/docs/android-apk)
 
 ---
 
@@ -339,6 +339,9 @@ Pair with your desktop app to monitor and steer your agents from your phone.
 - **WeChat:** Scan to join the Orca community WeChat group.
 
   <img src="docs/assets/wechat-qr.png" alt="WeChat QR code for the Orca community group" width="160" />
+  <img src="docs/assets/wechat-qr-2.png" alt="WeChat QR code for the Orca community group" width="160" />
+
+  If one group is full, join the other.
 
 - **Feedback &amp; Ideas:** We ship fast. Missing something? [Request a new feature](https://github.com/stablyai/orca/issues).
 - **Privacy:** See the [privacy &amp; telemetry docs](https://orca.dev/docs/telemetry) for what anonymous usage data Orca collects and how to opt out.

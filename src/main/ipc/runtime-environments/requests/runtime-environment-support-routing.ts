@@ -143,8 +143,11 @@ export async function subscribeSupportRoutedRuntimeEnvironment(args: {
   callbacks: SubscriptionCallbacks
   isCurrent: () => boolean
   signal?: AbortSignal
+  /** Not the user's: neither the stream nor its cleanup is use, and it stamps no "last used". */
+  background?: boolean
 }): Promise<RemoteRuntimeTransportSubscription> {
-  let markedUsed = false
+  // A background stream is never use, so it is never "last used" either.
+  let markedUsed = args.background === true
   let supportOutcome: SupportRoute['outcome'] | null = null
   const callbacks = subscriptionCallbacks(args, () => {
     if (
@@ -172,7 +175,8 @@ export async function subscribeSupportRoutedRuntimeEnvironment(args: {
         args.params,
         args.timeoutMs,
         callbacks,
-        args.signal
+        args.signal,
+        args.background ? { idlePassive: true } : undefined
       )
     },
     unsupported: (route) => {
@@ -183,7 +187,11 @@ export async function subscribeSupportRoutedRuntimeEnvironment(args: {
         args.params,
         args.timeoutMs,
         callbacks,
-        { clientCapabilities: ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES, signal: args.signal }
+        {
+          clientCapabilities: ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
+          signal: args.signal,
+          ...(args.background ? { idlePassive: true } : {})
+        }
       )
     }
   })

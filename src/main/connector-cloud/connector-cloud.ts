@@ -1,5 +1,6 @@
 // This host's link to the Orca Cloud connector, as whichever Orca account it is signed in to.
 import { connectorOutboundBody } from './connector-item-links'
+import { previewTriggerOmissions } from './connector-trigger-preview'
 import { connectorAccountName } from './connector-token-mint'
 import type { z } from 'zod'
 import type { ConnectorCloudStatus } from '../../shared/bots/connector-cloud-status'
@@ -134,6 +135,8 @@ export class ConnectorCloud {
     return connectorStopNeedsSignIn(this.clientStop)
   }
 
+  readonly omittedTriggers = () => previewTriggerOmissions(this.options, this.cloudFeatures())
+
   /** What `bots.list` says of this connection. */
   botListFacts(): ConnectorBotListFacts {
     return connectorBotListFacts(this, this.reach.refusal)
@@ -215,10 +218,9 @@ export class ConnectorCloud {
 
   // Agents' item links in what goes out, decided against this cloud's hello and the item numbers.
   private outbound(path: string, body: unknown): Promise<unknown> {
-    const known = this.options.botItemNumbers
     return connectorOutboundBody(path, body, {
       cloudFeatures: this.cloudFeatures(),
-      known: known ?? (async () => null)
+      known: this.options.botItemNumbers ?? (async () => null)
     })
   }
 
@@ -382,8 +384,7 @@ export class ConnectorCloud {
     const neededSignIn = this.needsSignIn()
     this.client?.stop()
     this.client = null
-    this.clientStop = null
-    this.settling = null
+    this.clientStop = this.settling = null
     if (neededSignIn) {
       this.options.onStatusChanged?.()
     }
