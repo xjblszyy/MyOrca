@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, shell } from 'electron'
 import {
   beginMacUpdateDownload,
   deferMacQuitUntilInstallerReady,
@@ -204,6 +204,14 @@ export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
       this.currentStatus.state === 'available' ||
       (this.currentStatus.state === 'error' && this.hasInstallableDownloadedVersion())
     if (!canStart) {
+      return
+    }
+    const fork = this.myOrcaUpdate
+    if (this.currentStatus.state === 'available' && this.currentStatus.version === fork?.version) {
+      // Unsigned MyOrca builds cannot be installed in place, so the browser downloads the installer.
+      if (!automatic && this.updateInstallMode === 'interactive') {
+        void shell.openExternal(fork.downloadUrl)
+      }
       return
     }
     const version =

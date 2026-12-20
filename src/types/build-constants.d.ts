@@ -9,3 +9,6 @@ declare const ORCA_DIAGNOSTICS_TOKEN_URL: string | null
 
 // Full commit the build was made from (`git rev-parse HEAD`); official skill installs pin to it.
 declare const ORCA_BUILD_COMMIT: string
+
+// Fork release tag the build was made for (e.g. myorca-build-v1.4.315-2); empty outside the release workflow.
+declare const MYORCA_RELEASE_TAG: string

@@ -89,6 +89,8 @@ jobs:
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=4096
+      # Lets the app compare itself with newer MyOrca releases instead of the official feed.
+      MYORCA_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -152,6 +154,8 @@ jobs:
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=4096
+      # Lets the app compare itself with newer MyOrca releases instead of the official feed.
+      MYORCA_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v6

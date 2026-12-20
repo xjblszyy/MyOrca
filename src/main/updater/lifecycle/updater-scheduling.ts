@@ -150,12 +150,21 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
     this.clearBackgroundCheckLaunchPending()
     this.backgroundCheckPromotedToUserInitiated = false
     this.userInitiatedCheck = false
+    const offer = this.myOrcaUpdate
     const preserveAvailableUpdate =
+      offer !== null ||
       this.currentStatus.state === 'available' ||
       this.currentStatus.state === 'downloading' ||
       this.currentStatus.state === 'downloaded'
     this.completeSilentUpdateCheck(userInitiated, { preserveAvailableUpdate })
     this.scheduleCheckWhenDelayedUpdateClears()
+    if (offer) {
+      this.availableVersion = offer.version
+      this.availableReleaseUrl = offer.releaseUrl
+      const { version, releaseUrl } = offer
+      this.sendStatus({ state: 'available', version, releaseUrl, changelog: null })
+      return
+    }
     if (preserveAvailableUpdate) {
       return
     }
