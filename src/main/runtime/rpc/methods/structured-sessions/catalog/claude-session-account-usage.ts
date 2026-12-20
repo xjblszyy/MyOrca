@@ -123,7 +123,7 @@ export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
       known = null
     }
   }
-  if (settings.claudeOAuthUsageEnabled === false) {
+  if (settings.claudeOAuthUsageEnabled !== true) {
     return { status: 'ok', account, rateLimits: known ?? claudeOAuthUsageDisabledResult() }
   }
   const limits = await fetchActiveClaudeRateLimits({

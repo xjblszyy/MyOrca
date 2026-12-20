@@ -24,11 +24,11 @@ function UsageSettingFixture(): React.JSX.Element | null {
   )
 }
 
-export const on = defineFixture({ width: 720, render: () => <UsageSettingFixture /> })
+export const off = defineFixture({ width: 720, render: () => <UsageSettingFixture /> })
 
-export const off = defineFixture({
-  ...on,
-  store: { settings: { ...getDefaultSettings('/fixture'), claudeOAuthUsageEnabled: false } }
+export const on = defineFixture({
+  ...off,
+  store: { settings: { ...getDefaultSettings('/fixture'), claudeOAuthUsageEnabled: true } }
 })
 
 export const narrow = defineFixture({ ...off, width: 360 })

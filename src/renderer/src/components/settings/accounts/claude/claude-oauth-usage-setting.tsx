@@ -58,7 +58,7 @@ export function ClaudeOAuthUsageSetting({
       <Switch
         id="claude-oauth-usage"
         aria-describedby="claude-oauth-usage-description"
-        checked={settings.claudeOAuthUsageEnabled !== false}
+        checked={settings.claudeOAuthUsageEnabled === true}
         onCheckedChange={(checked) => {
           recordFeatureInteraction('usage-tracking')
           updateSettings({ claudeOAuthUsageEnabled: checked })

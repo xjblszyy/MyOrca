@@ -54,6 +54,14 @@
 
 不想用官方中继时，可以在 **设置 → Mobile → Custom relay server** 里填自己的登录服务地址、Client ID 和中继地址。中继的部署方法见 [cloud/self-hosted](cloud/self-hosted/README.md)。
 
+### Claude 额度查询默认关闭
+
+上游默认会读取本机 Claude Code 的登录凭证，定时向 Anthropic 查询额度。MyOrca 把它改成默认关闭，状态栏只显示 Claude Code 自己写在本地的 5 小时和每周用量，不发任何额外请求。
+
+- **升级时关闭一次**：旧版本存下来的"开启"会在升级后首次启动时关掉，之后手动打开不会再被改回去。
+- **想要完整额度**：在 **设置 → Accounts → Claude → Check Claude usage** 里打开，可看到余额、按模型的额度和其他账号的用量。
+- **按机器生效**：每台运行代理的机器各有自己的开关。
+
 ## Features
 
 <table>

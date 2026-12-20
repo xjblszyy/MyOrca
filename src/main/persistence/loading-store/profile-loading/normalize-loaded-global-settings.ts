@@ -229,6 +229,11 @@ export function normalizeLoadedGlobalSettings(
     ...migratedAgentYoloDefaults,
     ...migratedAgentPermission,
     claudeAgentTeamsDefaultDisabledMigrated: true,
+    // A stored true cannot tell an opt-in from the old on default, so it counts only after the migration.
+    claudeOAuthUsageEnabled:
+      parsed.settings?.claudeOAuthUsageDefaultOffMigrated === true &&
+      parsed.settings.claudeOAuthUsageEnabled === true,
+    claudeOAuthUsageDefaultOffMigrated: true,
     sshRemoteCliControlExistingHostsMigrated: true,
     agentWorkspaceTrustExistingReposMigrated: true,
     openInApplications: normalizeOpenInApplications(parsed.settings?.openInApplications, {
