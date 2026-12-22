@@ -11,11 +11,20 @@ import { SIGNED_OUT } from './connector-cloud-request'
 type Credentials = Pick<ConnectorCloudOptions, 'mintFor' | 'signIn'>
 
 /** Connector sign-in that follows the custom cloud server, which can change while this runs. */
-export function connectorCredentialsForCurrentServer(args: {
-  initial: OrcaCloudAuthConfig
-  account: () => string | null
-  credentialsFor: (config: OrcaCloudAuthConfig) => Credentials
-}): Credentials & Pick<ConnectorCloudOptions, 'account'> {
+export function currentServerCredentials(
+  initial: OrcaCloudAuthConfig,
+  userDataPath: string,
+  mint: {
+    connectorAccount: (userDataPath: string) => string | null
+    desktopConnectorCredentials: (config: OrcaCloudAuthConfig, userDataPath: string) => Credentials
+  }
+): Credentials & Pick<ConnectorCloudOptions, 'account'> {
+  const args = {
+    initial,
+    account: () => mint.connectorAccount(userDataPath),
+    credentialsFor: (config: OrcaCloudAuthConfig) =>
+      mint.desktopConnectorCredentials(config, userDataPath)
+  }
   const explicitOrigin = cleanCloudServiceOrigin(
     process.env.ORCA_CONNECTOR_URL,
     !getAppEnvironment().isPackaged()

@@ -40,6 +40,7 @@ import {
   pendingVmCheckouts,
   publishPendingVmCheckoutRepoChanges
 } from '../../../ephemeral-vm/pending-vm-checkouts'
+import { createRecipeVmRelayLookups } from '../../mobile-desktop-relay/asleep-recipe-worktree-rows'
 
 export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   getDeviceRegistry(): DeviceRegistry | null {
@@ -181,6 +182,9 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
           getWorkspaceSession: (hostId) => this.runtime.getWorkspaceSessionForHost(hostId),
           recipeEnvironmentsFor: (hostId) =>
             this.runtime.describeRecipeWorkspaceEnvironments(hostId),
+          ...createRecipeVmRelayLookups(this.userDataPath, () =>
+            this.runtime.peekStore()?.getRepos()
+          ),
           pendingVmCheckouts: () => pendingVmCheckouts.current()
         })
       : null
@@ -278,10 +282,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
         // Rotation drops these rows, so their Relay invites and credentials must be queued for revoke first.
         for (const offer of deviceRegistry.listPendingDevices(scope, args.createdByDeviceId)) {
           if (offer.relayBinding && !this.queueRelayDeviceRevoke(offer.relayBinding)) {
-            return pairingUnavailable(
-              'device_registry_unavailable',
-              'Could not persist Relay cleanup before rotating the access link.'
-            )
+            return pairingUnavailable('device_registry_unavailable', 'Relay cleanup not saved.')
           }
         }
       }

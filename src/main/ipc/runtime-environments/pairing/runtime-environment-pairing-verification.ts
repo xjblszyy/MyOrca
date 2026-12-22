@@ -132,6 +132,7 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
       pairingCode: pairing.pairingCode,
       // Only a verified key match permits updating an existing server identity.
       runtimeId: runtimeStatus.runtimeId,
+      hostPlatform: runtimeStatus.hostPlatform,
       ...(usesSshTunnel ? { connectionDependency: 'ssh-tunnel' as const } : {})
     })
     // Save a token only this computer holds; the link stops working once it is used.
@@ -188,7 +189,8 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
     const saved = await updateEnvironmentFromPairingCode(userDataPath, existing.id, {
       pairingCode: pairing.pairingCode,
       // The verified same host may have restarted with a new runtimeId.
-      runtimeId: verified.runtimeStatus.runtimeId
+      runtimeId: verified.runtimeStatus.runtimeId,
+      hostPlatform: verified.runtimeStatus.hostPlatform
     })
     environment = await exchangeSavedEnvironmentPairing({
       userDataPath,
