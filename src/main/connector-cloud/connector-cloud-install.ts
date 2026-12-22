@@ -17,7 +17,7 @@ import { resolveConnectorOrigin } from './connector-origin'
 import type { ConnectorGitHubInstallations } from './connector-github-installations'
 import type { ConnectorRuntimeKind } from './connector-machine'
 import { connectorBots, displayText, type ConnectorPlacesStore } from './connector-places'
-import * as mint from './connector-token-mint'
+import { connectorAccount, desktopConnectorCredentials } from './connector-token-mint'
 import * as shares from '../bots/bot-team-share-deliveries'
 import { connectorTriggers, runTriggerDelivery } from './connector-triggers'
 import { hostNeedsConnector } from './connector-connection-need'
@@ -162,11 +162,12 @@ export function createConnectorCloud({
     }
   }
   const slackDrain = installRuntimeBotItemSlackDrain(runtime, store)
+  const mintFns = { connectorAccount, desktopConnectorCredentials }
   return new ConnectorCloud({
     userDataPath,
     origin: resolveConnectorOrigin(process.env, environment.isPackaged()),
     isFenced,
-    ...currentServerCredentials(auth.config, userDataPath, mint),
+    ...currentServerCredentials(auth.config, userDataPath, mintFns),
     onStatusChanged: () => runtime.notifyConnectorStatusChanged(),
     onAccountSwitched: () => {
       cancelConnectorConnectsForAccountChange()
